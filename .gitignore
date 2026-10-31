@@ -88,3 +88,20 @@ desktop.ini
 *.tmp
 *.orig
 *.rej
+
+# ---------- AI coding tools ----------
+# Antigravity
+.agent/
+.agents/
+ 
+# OpenCode
+.opencode/
+opencode.json
+opencode.jsonc
+ 
+# Codex
+.codex/
+ 
+# AGENTS.md is shared by Codex and OpenCode. Uncomment to ignore it too,
+# or keep it tracked if your team wants shared agent instructions.
+# AGENTS.md

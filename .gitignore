@@ -1,0 +1,90 @@
+# ---------- Quartus Prime Lite ----------
+# Build/compile databases and outputs
+db/
+incremental_db/
+output_files/
+greybox_tmp/
+qdb/
+tmp-clearbox/
+.qsys_edit/
+qsys_*/
+
+# Reports and logs
+*.rpt
+*.summary
+*.smsg
+*.done
+*.jdi
+*.pin
+*.qws
+*.qmsg
+*.eqn
+*.htm
+*.html
+*.sld
+*.ddb
+*.dpf
+*.tmp_info
+*.qdf
+*.sopcinfo
+c5_pin_model_dump.txt
+
+# Programming/bitstream files (regenerate from source)
+*.sof
+*.pof
+*.jic
+*.rbf
+*.rpd
+*.svf
+*.jam
+*.jbc
+*.ttf
+*.stp.bak
+
+# Quartus-generated simulation netlists
+simulation/
+
+# Keep these (source of truth for the Quartus project):
+#   *.qpf  *.qsf  *.sdc  *.qip  *.sip  *.tcl  *.vhd
+
+# ---------- ModelSim / Questa ----------
+work/
+*_work/
+transcript
+*.wlf
+*.wlf.lock
+vsim.wlf
+vish_stacktrace.vstf
+modelsim.ini
+*.mti
+.cr.mti
+*.vstf
+*.ucdb
+*.dbg
+*.dat
+*.so
+*.bak
+
+# ModelSim project files (store absolute paths, cause merge conflicts)
+# Use .do scripts instead and track those.
+*.mpf
+*.cr.mti
+
+# ---------- VS Code ----------
+.vscode/
+*.code-workspace
+.history/
+
+# ---------- OS junk ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp
+*.swo
+
+# ---------- Misc ----------
+*.log
+*.tmp
+*.orig
+*.rej

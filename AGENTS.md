@@ -1,0 +1,42 @@
+# Agent rules — six-stage processor
+
+## Authority and scope
+
+Build the required static-prediction six-stage processor first. The `master` commit `b407103` supplies the **ten-file unit split** in `docs/units/`. Use those files for ownership and interface planning, not as permission to reverse earlier design decisions. `docs/Architecture_Spec.md` records the agreed behavior; `docs/Architecture_Project_F26.pdf` supplies mandatory course requirements and FPGA target. If a unit brief or `docs/plans/Master_Processor_Architecture.md` conflicts with either, record the exact conflict and discuss it with the user before changing architecture or RTL. Do not use `docs/university`, `docs/old_project`, or old team plans as implementation authority. Agents in separate worktrees may read the agreed spec and these rules from the primary local checkout; do not copy or publish them without the user's approval.
+
+Do not copy files from a parent directory or another checkout into this repository, or publish local documents, without the user's explicit file list. Keep the user's existing staged, unstaged, and untracked files intact when synchronizing with Git. `master` is the sole integration branch; use short task branches from current `origin/master` and never force-push or replace the owner's history.
+
+## Four owners and exclusive file boundaries
+
+The unit numbers below refer to the actual files in `docs/units/`. Each owner edits the listed RTL and focused tests only. The integration owner is the only editor of `rtl/top/processor_top.vhd` and shared top-level wiring. No two owners edit one file concurrently.
+
+| Owner | Unit briefs | Exclusive implementation files | Handoff |
+|---|---|---|---|
+| Agent 1 — ISA and decode | `01_Packages_and_ISA.md`, `03_Decode_Stage_ID.md` | `rtl/pkg/config_pkg.vhd`, `isa_pkg.vhd`; `scripts/assemble.py`; `rtl/decode/control_unit.vhd`, `register_file.vhd`, `id_ex1_reg.vhd` | Share constants/encodings immediately; test all 29 decode forms, assembler output and RF same-edge behavior. |
+| Agent 2 — fetch, memory and WB | `02_Fetch_Stage_IF.md`, `08_Memory_Stage_MEM.md`, `09_WriteBack_and_Halt_WB.md` | `rtl/fetch/pc_reg.vhd`, `pc_mux.vhd`, `if_id_reg.vhd`; `rtl/memory/m10k_wrapper.vhd`, `memory_stage.vhd`, `mem_wb_reg.vhd`; `rtl/writeback/writeback_mux.vhd` and WB halt control; optional `rtl/fetch/dynamic_predictor.vhd` after static mode passes | Own the single RAM port, fetch response and WB contracts; test vector boot, Cargo, collisions, E/E+1 response routing and valid-qualified WB/HLT. |
+| Agent 3 — EX1 and dependency control | `04_Hazard_Detection_Unit.md`, `05_Forwarding_Unit.md`, `06_Execute1_Stage_EX1.md` | `rtl/decode/hazard_detection_unit.vhd`, `forwarding_unit.vhd`; `rtl/execute1/alu.vhd`, `ccr.vhd`, `ex1_ex2_reg.vhd` | Test ALU/flags, every forwarding tap, load-use, SWAP phases, holds, flushes and interrupt control edge traces. |
+| Agent 4 — EX2 and integration | `07_Execute2_Stage_EX2.md`, `10_Top_Level_Verification_and_Quartus.md` | `rtl/execute2/target_adder.vhd`, `branch_unit.vhd`, `stack_pointer.vhd`, `ex2_mem_reg.vhd`; `rtl/top/processor_top.vhd`, `board/de1soc_top.vhd`, whole-CPU tests/waveforms | Test EX2 address/branch/stack locally; own the shared port table, incremental static integration and full regression. |
+
+Each owner also owns its corresponding `docs/units/` brief and focused tests. Agent 4 alone owns the **whole-CPU integration tests**, while all four owners write and run their own focused tests. Agent 2 owns WB/HLT and coordinates its register-file interface with Agent 1 and top-level interface with Agent 4; Agent 1 does not edit Agent 2's WB files. Top-level wiring and integration are Agent 4's extra load, which is why Agent 4 has only two unit briefs. Quartus is a **shared final gate** after the static integrated regression passes; no agent has exclusive ownership of it. Agent 4 coordinates edits to `docs/plans/Master_Processor_Architecture.md` and shared interfaces **after** the user approves the behavior; other owners send proposed changes, not competing rewrites. Agent 1 owns assembler output; Agent 4 consumes its image in whole-CPU tests. Optional prediction remains deferred.
+
+## Parallel execution and interface handshake
+
+All four agents start together from the same recorded `origin/master` commit, each in a separate worktree and only in owned files. Agent 1 drafts package constants and encodings immediately; Agents 2–4 begin their own RTL, focused tests and cycle traces at the same time. They do not wait for another unit to finish. Agents 2 and 4 settle the RAM request/response edge trace and WB/top-level contract; Agents 1 and 2 settle the register-file writeback and same-edge bypass/hold contract; Agents 1 and 3 settle producer IDs and source-use controls; Agents 3 and 4 settle EX2/HDU hold, flush and redirect fields. Agent 4 starts the top-level harness and integration tests on day one, then wires in each focused-pass unit as it arrives.
+
+Freeze only the shared port/width/valid/hold/flush fields needed by a dependent connection before compiling that connection. An unresolved interface blocks that dependency, not independent unit work. Changes to a shared field require review by its producer and consumers before anyone edits another owner's files. Handoffs specify ports and widths, clock edge/reset, valid/hold/flush behavior, changed files, exact focused test command/result and unresolved risks. A unit is complete only after its focused test **and** an integrated static test pass.
+
+Earlier user decisions remain binding while the new master documents are reconciled:
+
+- One ungated rising-edge clock for CPU state, register file writes, and synchronous RAM. The new master brief's falling-edge register-file write conflicts with this; implement same-edge WB/ID behavior through a defined bypass or hold, not a falling edge.
+- EX2 supplies valid RAM address, write data and read/write requests combinationally before the rising edge, bypassing EX2/MEM. EX2/MEM carries response-side controls aligned with the following RAM output. One shared 4K × 32 memory port; data access wins over fetch.
+- SWAP phase 0 forwards **both** current operands and captures them into held Decode values. Phase 1 uses held **old Rb** to write Ra; `swap_fwd_inhibit` disables only ALU-to-ALU forwarding into that second issue. Phase 0 writes Rb from old Ra. No `SwapTemp`. The new master brief reverses the two writes; do not copy that sequence into RTL.
+- The agreed three-bit ALU operation codes are occupied; use a separate pass-source selection for MOV/LDM/SWAP. The new master brief's four-bit ALU control is a conflicting proposal, not an approved interface change.
+- `M[0]` is the boot PC vector; `M[1]` is HW INT; `M[2]`/`M[3]` are SW INT vectors. CCR is exactly `{Z,N,C}`; the interrupt word uses `[31:29]={Z,N,C}`, `[28:12]=0`, `[11:0]=saved PC`. Full 32-bit word 2 travels through Cargo and is never decoded as an opcode.
+- The local architecture spec leaves R0's hardwired-zero policy open while the new master calls it a normal register. Resolve this with the user before implementing register-file or forwarding behavior that depends on it.
+
+## RTL and evidence limits
+
+- Use conservative VHDL accepted by Quartus Prime Lite 16.1: `ieee.std_logic_1164` and `ieee.numeric_std`, explicit widths/signedness, named port maps, complete combinational defaults, and one driver per signal. No gated clocks, falling-edge CPU/RF/RAM state, vendor IP shortcuts, inferred latches, or `process(all)` in synthesizable RTL. Do not infer M10K success from simulation.
+- Every store, register write, CCR/SP update, OUT and redirect requires a valid unflushed entry and the correct issue phase. Ordinary hazards use local holds/bubbles; only HLT freezes the machine. Static prediction must pass before optional dynamic prediction is added.
+- Run a focused self-checking simulation for each unit, including normal, hold and flush/invalid paths where relevant. Save the command and observed result. Agent 4 reruns the integrated static program suite after each merge and checks PC, SP, CCR, R0–R7, reset, interrupt, IN and OUT in a clean `.do` waveform.
+- After the static integrated tests pass, the four owners run the final Quartus Prime Lite 16.1.0.196 check together for DE1-SoC `5CSEMA5F31C6`; record the actual Flow Summary, nonzero block-memory bits and timing result. Mark any unavailable or unrun gate **unverified**. Never claim a passing test, M10K inference or timing closure without output.

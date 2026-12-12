@@ -161,13 +161,12 @@ architecture rtl of hazard_detection_unit is
 begin
 
     -- ---------------------------------------------------------------------
-    -- Load-use interlock.  A load into R0 produces nothing, so it must not
-    -- stall: rdst /= "000" is part of the producer qualification (decision D1).
+    -- Load-use interlock.  R0 is a normal GP register (Units 03/05/07/10 +
+    -- master plan), so there is deliberately NO rdst /= "000" qualifier: a
+    -- load into R0 stalls its consumer exactly like a load into any register.
     -- ---------------------------------------------------------------------
-    load_v_e1 <= id_ex1_v and id_ex1_mem_to_reg and
-                 b2s(id_ex1_rdst /= "000");
-    load_v_e2 <= ex1_ex2_v and ex1_ex2_mem_to_reg and
-                 b2s(ex1_ex2_rdst /= "000");
+    load_v_e1 <= id_ex1_v and id_ex1_mem_to_reg;
+    load_v_e2 <= ex1_ex2_v and ex1_ex2_mem_to_reg;
 
     match_e1 <= (id_reads_ra and b2s(id_rsrc1 = id_ex1_rdst)) or
                 (id_reads_rb and b2s(id_rsrc2 = id_ex1_rdst));

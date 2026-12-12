@@ -256,7 +256,8 @@ begin
         check_sl(pc_en, '0', "load-use stops fetch");
         check_sl(bubble_e1, '1', "load-use bubbles EX1");
 
-        -- 3b. a load into R0 produces nothing and must not stall
+        -- 3b. R0 is a normal GP register: a load into R0 stalls its consumer
+        --     exactly like a load into any other register (old Unit 04).
         clear_all;
         if_id_v     <= '1';
         id_reads_ra <= '1';
@@ -265,8 +266,8 @@ begin
         id_ex1_mem_to_reg <= '1';
         id_ex1_rdst <= "000";
         wait for 1 ns;
-        check_sl(if_id_en, '1', "load into R0 does not stall");
-        check_sl(bubble_e1, '0', "load into R0 does not bubble");
+        check_sl(if_id_en, '0', "load into R0 stalls like any register");
+        check_sl(bubble_e1, '1', "load into R0 bubbles EX1");
 
         -- 3c. load-use detected one stage later
         clear_all;

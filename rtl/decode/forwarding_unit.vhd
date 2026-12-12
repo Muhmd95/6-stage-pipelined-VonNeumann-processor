@@ -17,10 +17,10 @@
 -- issue's own result is still in EX1/EX2 carrying rdst = this issue's source,
 -- so forwarding it would rewrite a register with the value it already holds.
 --
--- There is deliberately NO "rdst /= 000" term here.  R0 writes are prevented
--- upstream by regwrite_eff in the EX1 glue, so a zero-destination producer
--- already appears with reg_write = '0' and can never forward.  Adding a guard
--- per tap would be redundant and would mask a mis-wired regwrite_eff.
+-- There is deliberately NO "rdst /= 000" term here.  R0 is a normal
+-- read/write GP register (Unit 03: "R0 is NOT hardwired zero"), so a producer
+-- aimed at R0 forwards exactly like any other producer.  Excluding it would
+-- silently break MOV/LDM/IADD/SWAP chains through R0.
 --
 -- Self-checking testbench: sim/tb_agent3/tb_forwarding_unit.vhd
 --=============================================================================
@@ -39,7 +39,7 @@ entity forwarding_unit is
 
         -- producer in EX1/EX2
         ex1_ex2_v          : in  std_logic;
-        ex1_ex2_reg_write  : in  std_logic;   -- regwrite_eff, already R0 gated
+        ex1_ex2_reg_write  : in  std_logic;   -- raw RegWrite (R0 is a normal GP register)
         ex1_ex2_mem_to_reg : in  std_logic;
         ex1_ex2_rdst       : in  std_logic_vector(2 downto 0);
 

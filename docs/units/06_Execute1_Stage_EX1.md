@@ -156,10 +156,13 @@ Both `rst` and `flush_e2` assign `q <= (others => '0')`, which clears `v` **and*
 | | | | 3 | `out_en` | 1 |
 | | | | 2 | `load_pc_mem` | 1 |
 | | | | 1 | `mem_to_reg` | 1 |
-| | | | 0 | `reg_write` = **`regwrite_eff`** | 1 |
+| | | | 0 | `reg_write` (raw, from `id_ex1_reg`) | 1 |
 
-Bit 0 must be `regwrite_eff`, never raw `id_ex1_reg_write`: that single choice stops
-R0 from being written and stops R0 producers from forwarding, with no other file involved.
+Bit 0 is the raw `RegWrite` out of `id_ex1_reg`. `R0` is a normal read/write
+general-purpose register (Unit 03, master plan §1), so there is **no R0 gate** anywhere in this
+path: a write aimed at R0 proceeds, and R0 producers forward, exactly like any other register.
+(A `regwrite_eff` gate here was briefly specified and reverted 2026-12-12 at the user's decision;
+see `decisions.md` C1.)
 
 **Dynamic build (when/if approved):** `pred_taken` is appended at **bit 133** and
 `WIDTH` becomes 134. No existing field moves, so every slice above stays valid;
@@ -197,19 +200,13 @@ rdst_eff <= id_ex1_rsrc2 when swap_sel = '1' else id_ex1_rdst;
 -- Normal ops (is_swap=0): swap_sel='0' -> id_ex1_rdst
 -- SWAP Phase 0 (swap_phase=0): swap_sel='0' -> id_ex1_rdst (= Ra)
 -- SWAP Phase 1 (swap_phase=1): swap_sel='1' -> id_ex1_rsrc2 (= Rb)
-
--- 5. R0 gate (the ONLY place R0 is enforced):
-regwrite_eff <= id_ex1_reg_write and to_sl(rdst_eff /= "000");
--- Latches regwrite_eff (not id_ex1_reg_write) into EX1/EX2.Reg_write.
--- SWAP R0,R7 still performs both phases; both writes are simply dropped,
--- so R0 stays 0 and R7 receives old R0 = 0.
 ```
 
 **Handoff warning.** If these muxes are built differently in `processor_top.vhd` — raw
-`id_ex1_r1`/`r2` latched into `EX1/EX2` instead of `r1_fwd`/`r2_fwd`, or raw
-`id_ex1_reg_write` latched instead of `regwrite_eff` — **every Agent 3 focused testbench
-still passes** and the CPU silently stores stale operands and dirties R0. This block is
-the contract, not a suggestion.
+`id_ex1_r1`/`r2` latched into `EX1/EX2` instead of `r1_fwd`/`r2_fwd` — **every Agent 3 focused
+testbench still passes** and the CPU silently stores stale operands. This block is
+the contract, not a suggestion. Note there is deliberately **no R0 gate** in this glue:
+`RegWrite` passes through raw (Unit 03 / master §1: R0 is a normal GP register).
 
 ---
 
@@ -235,7 +232,7 @@ Recorded 2026-12-12 with GHDL 6.1.0, `--std=93`, transcript in
 Two mutation checks confirm the suites are not vacuous:
 
 * forcing `bubble_e1` back to the `*_in_pipe` terms ⇒ `MISMATCH P1 HLT in ID/EX1 must NOT bubble expected '0' got '1'`
-* forcing the R0 load-use qualifier to `'1'` ⇒ `MISMATCH load into R0 does not stall expected '1' got '0'`
+* adding the `rdst /= "000"` qualifier to `load_v_e1/e2` ⇒ `MISMATCH load into R0 stalls like any register expected '0' got '1'`
 
 Four more, added with the reset-ordering fix (each re-injected in a scratch copy and observed to fail):
 

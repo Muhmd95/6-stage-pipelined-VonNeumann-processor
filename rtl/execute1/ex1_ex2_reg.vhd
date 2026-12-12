@@ -33,15 +33,15 @@
 --   3        out_en            1
 --   2        load_pc_mem       1
 --   1        mem_to_reg        1
---   0        reg_write         1    = regwrite_eff (R0 already gated out)
+--   0        reg_write         1    raw RegWrite from ID/EX1 (R0 is a normal GP register)
 --
 -- r1_fwd / r2_fwd, not the raw ID/EX1 operands, are what must be latched here:
 -- that is what makes "ADD R1,... ; STD R1,0(R2)" store the new R1 and what
 -- gives PUSH / STD / OUT full forwarding with no memory-to-memory path.
 --
--- bit 0 must be regwrite_eff, never raw id_ex1_reg_write.  That single choice
--- is what stops R0 from being written and stops R0 producers from forwarding,
--- with no other file involved.
+-- bit 0 is the raw RegWrite out of ID/EX1.  R0 is a normal read/write GP
+-- register (Unit 03, master plan section 1), so there is no R0 gate anywhere
+-- in this path: a write aimed at R0 proceeds and forwards like any other.
 --
 -- Self-checking testbench: sim/tb_agent3/tb_ex1_ex2_reg.vhd
 --=============================================================================

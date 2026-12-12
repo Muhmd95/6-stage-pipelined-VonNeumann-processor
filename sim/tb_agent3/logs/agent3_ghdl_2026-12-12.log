@@ -17,7 +17,7 @@ total : 377 checks
 
 --- mutation checks: each bug re-injected in a scratch copy, suite must FAIL ---
 1 bubble_e1 -> *_in_pipe          : MISMATCH P1 HLT in ID/EX1 must NOT bubble expected '0' got '1'
-2 R0 load-use qualifier -> '1'    : MISMATCH load into R0 does not stall expected '1' got '0'
+2 rdst /= "000" qualifier added   : MISMATCH load into R0 stalls like any register expected '0' got '1'
 3 'elsif flush_id' branch removed : MISMATCH flush_id clears SWAP phase expected '0' got '1'
 4 drain_consume_w2 removed        : MISMATCH drain consumes Word 2: one PC advance expected '1' got '0'
 5 drain bubbles IF/ID always      : MISMATCH drain lets the 2-word op issue expected '0' got '1'

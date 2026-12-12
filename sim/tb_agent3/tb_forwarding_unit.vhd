@@ -6,8 +6,8 @@
 -- swap_fwd_inhibit on tap 1 only, and the two "must still forward" proofs:
 --   * a producer with reg_write = '0' never forwards;
 --   * a producer with rdst = "000" and reg_write = '1' DOES forward, which is
---     what proves no R0 guard leaked into this file (the R0 gate lives on
---     regwrite_eff in the EX1 glue).
+--     what proves no R0 guard leaked into this file (R0 is a normal GP
+--     register; Unit 05 rule 1: no R0 suppression).
 --=============================================================================
 
 library ieee;
@@ -158,8 +158,9 @@ begin
         wait for 1 ns;
         check_slv(fwd_a, "00", "reg_write=0 does not forward");
 
-        -- 12. R0 producer: regwrite_eff = 1 and rdst = "000" must still
-        --     forward.  Presence of an R0 guard here would break this check.
+        -- 12. R0 producer: reg_write = 1 and rdst = "000" must forward.
+        --     R0 is a normal GP register (Unit 05 rule 1); an R0 guard here
+        --     would break this check.
         clear_all;
         ex1_rsrc1 <= "000";
         ex1_ex2_v <= '1'; ex1_ex2_reg_write <= '1'; ex1_ex2_rdst <= "000";

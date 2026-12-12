@@ -75,8 +75,8 @@ FSM/`intr_pending_q` behind after reset. The same ordering is used in `ccr.vhd` 
 ### 3.1 Load-Use Hazard Stall (Includes Both SWAP Operands)
 
 ```vhdl
-ex1_load_v <= id_ex1_v  and id_ex1_mem_to_reg  and b2s(id_ex1_rdst  /= "000");
-ex2_load_v <= ex1_ex2_v and ex1_ex2_mem_to_reg and b2s(ex1_ex2_rdst /= "000");
+ex1_load_v <= id_ex1_v  and id_ex1_mem_to_reg;
+ex2_load_v <= ex1_ex2_v and ex1_ex2_mem_to_reg;
 
 ra_match_ex1 <= ex1_load_v and id_reads_ra and b2s(id_rsrc1 = id_ex1_rdst);
 rb_match_ex1 <= ex1_load_v and id_reads_rb and b2s(id_rsrc2 = id_ex1_rdst);
@@ -91,10 +91,13 @@ load_use_stall <= if_id_v and (not hw_active) and
 *Helper:* `b2s()` is a local boolean→`std_logic` function. VHDL-93 has no
 implicit conversion, and `(a and (x = y))` mixes `std_logic` with `boolean`.
 
-*R0 note:* `rdst /= "000"` qualifies the **producer**. A load into R0 writes
-nothing, so it must not stall its consumer at all. This is the only R0-specific
-term in the HDU: the architectural R0 gate lives on `regwrite_eff` in the EX1
-glue, and `forwarding_unit.vhd` carries no R0 guard.
+*R0 note:* there is deliberately **no** `rdst /= "000"` qualifier on the
+producer. `R0` is a normal general-purpose read/write register (Unit 03,
+Unit 05 rule 1, master plan §1), so a load into R0 stalls its consumer exactly
+like a load into any other register (`tb_hazard_detection_unit` scenario 3b).
+A zero-R0 qualifier was briefly implemented here and reverted 2026-12-12 at
+the user's decision, together with the `regwrite_eff` gate it depended on —
+reverting only one half of that pair is a silent-data bug (see `decisions.md` C1).
 
 *Note:* Because `SWAP` sets both `id_reads_ra = '1'` and `id_reads_rb = '1'`, `load_use_stall` delays SWAP Phase 0 until any older load to `Ra` or `Rb` reaches MEM, guaranteeing Phase 0 and Phase 1 always issue on consecutive cycles.
 
@@ -434,7 +437,7 @@ Mutation checks (each re-injected and observed to fail):
 | Mutation | Failing check printed |
 |---|---|
 | `bubble_e1` back to `load_pc_in_pipe`/`hlt_in_pipe` | `MISMATCH P1 HLT in ID/EX1 must NOT bubble` |
-| R0 load-use qualifier forced to `'1'` | `MISMATCH load into R0 does not stall` |
+| `rdst /= "000"` qualifier added to `load_v_e1`/`load_v_e2` | `MISMATCH load into R0 stalls like any register expected '0' got '1'` |
 | `elsif flush_id` branch removed | `MISMATCH flush_id clears SWAP phase` |
 | `drain_consume_w2` removed from `pc_en` | `MISMATCH drain consumes Word 2: one PC advance` |
 | drain bubbles `IF/ID` unconditionally | `MISMATCH drain lets the 2-word op issue` |

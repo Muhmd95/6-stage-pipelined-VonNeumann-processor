@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "edition": "six-stage-project",
+  "path_base": "target_repository_root",
+  "coding": {
+    "language": "VHDL",
+    "standard": "93",
+    "rtl_libraries": [
+      "ieee.std_logic_1164",
+      "ieee.numeric_std"
+    ],
+    "project_packages_allowed": true,
+    "simulation_textio_allowed": true,
+    "naming_policy": "agent_kit/project-config/naming.md",
+    "reset": {
+      "signal": "rst",
+      "active_level": "1",
+      "assertion": "per reviewed unit contract; master permits sync or async",
+      "normal_update_edge": "rising; register-file writes falling",
+      "scope": "resettable CPU state; individual values specified by unit contracts",
+      "clear_ram_contents": false,
+      "external_release_conditioning": "define in approved board contract"
+    },
+    "remaining_style_review": "Additional detailed style choices remain subject to the user's step-by-step review.",
+    "register_file_write_edge": "falling"
+  },
+  "toolchain": {
+    "quartus_edition": "Lite",
+    "quartus_version": "20.1.1 Build 720",
+    "modelsim_reported_version": "2020.1",
+    "vcom_language_argument": "-93",
+    "machine_paths": "agent_kit/project-config/tool_paths.local.json",
+    "target_device": "5CSEMA5F31C6",
+    "device_status": "Approved course compile target; physical board pins/conditioning require verification."
+  },
+  "documents": {
+    "approved_master": "docs/plans/Master_Processor_Architecture.md",
+    "approved_master_revision": "c2e72a88d9d4457acfc3aa3c9a9b463afd30fb54",
+    "approved_unit_index": "agent_kit/UNIT_INDEX.md",
+    "unit_documents_root": "docs/units",
+    "decision_log": "agent_kit/project-config/DECISIONS.md",
+    "status": "Master and units adopted; WORKPLAN.md controls assignment; reconcile recorded internal discrepancies before dependent changes."
+  },
+  "paths": {
+    "rtl": "rtl",
+    "packages": "rtl/pkg",
+    "isa_package": "rtl/pkg/isa_pkg.vhd",
+    "configuration_package": "rtl/pkg/config_pkg.vhd",
+    "core_top": "rtl/top/processor_top.vhd",
+    "board": "board",
+    "testbenches": "sim/tb",
+    "assembly_programs": "sim/programs/asm",
+    "adversarial_programs": "sim/programs/asm/adversarial",
+    "program_images": "sim/programs/hex",
+    "waveforms": "sim/wave",
+    "assembler": "scripts/assemble.py",
+    "simulation_entrypoint": "scripts/run_modelsim.ps1",
+    "quartus_entrypoint": "scripts/run_quartus.ps1",
+    "quartus_project": "quartus/F26_Processor.qpf",
+    "quartus_constraints": "quartus/F26_Processor.sdc",
+    "pin_assignments": "quartus/pins.qsf",
+    "derived_documents": "docs/08_Implementation",
+    "build": "build",
+    "quartus_outputs": "quartus/output_files",
+    "readonly_source_roots": [
+      "design",
+      "new_design",
+      "Local"
+    ]
+  },
+  "artifacts": {
+    "test_report": "docs/08_Implementation/test_report.md",
+    "bug_report": "docs/08_Implementation/bug_report.md",
+    "optimization_report": "docs/08_Implementation/optimization_report.md",
+    "integration_report": "docs/08_Implementation/integration_report.md"
+  },
+  "assembly_format": {
+    "isa_document": "docs/units/01_Packages_and_ISA.md",
+    "syntax_document": "docs/units/01_Packages_and_ISA.md",
+    "image_format_document": null,
+    "status": "ISA/syntax source bound; exact numeric-literal and image serialization contract needs reconciliation before implementation."
+  },
+  "kit_root": "agent_kit"
+}

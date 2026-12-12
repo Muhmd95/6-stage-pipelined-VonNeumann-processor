@@ -107,11 +107,15 @@ Show **ONLY** the main signals cleanly in `processor_top.do`:
 
 ---
 
-## 5. Suggested 4-Member Team Split (Balanced Grading)
+## 5. Approved 4-Member Team Split (WORKPLAN.md)
+
+Assignment authority: `../../WORKPLAN.md`. This table summarizes its ownership boundaries; it does not change the architecture.
 
 | Member | Assigned Units & Deliverables |
 |---|---|
-| **Member 1** | Units **01 + 02 + 08** (`isa_pkg`, `config_pkg`, `pc_reg`, `pc_mux`, `if_id_reg`, `dynamic_predictor`, `m10k_wrapper`, `memory_stage`, `mem_wb_reg`) + Quartus M10K check |
-| **Member 2** | Units **04 + 05** (`hazard_detection_unit`, `forwarding_unit`) + Hazard/SWAP/Interrupt testbenches |
-| **Member 3** | Units **03 + 06** (`control_unit`, `register_file`, `id_ex1_reg`, `alu`, `ccr`, `ex1_ex2_reg`) + `tb_control_unit`, `tb_alu` |
-| **Member 4** | Units **07 + 09 + 10** (`target_adder`, `branch_unit`, `stack_pointer`, `ex2_mem_reg`, `writeback_mux`, `processor_top`, `de1soc_top`) + `assemble.py`, `.do` wave & integration tests |
+| **Member 1** | Units **01 + 03**: shared packages, ISA, `scripts/assemble.py`, decoder, register file and `id_ex1_reg`; corresponding unit briefs and focused tests. |
+| **Member 2** | Units **02 + 08 + 09**: fetch, boot, single-port RAM and arbitration, MEM, `mem_wb_reg`, write-back and HLT; corresponding unit briefs and focused tests. Optional dynamic predictor follows the static baseline. |
+| **Member 3** | Units **04 + 05 + 06**: hazard/interrupt/SWAP control, forwarding, ALU, CCR and `ex1_ex2_reg`; corresponding unit briefs and focused tests. |
+| **Member 4** | Units **07 + 10**: EX2 address/branch/stack units and `ex2_mem_reg`, `processor_top`, shared glue, `de1soc_top`, whole-CPU integration tests and waveforms; corresponding unit briefs and focused EX2 tests. |
+
+Each member supplies focused tests for their units. Member 4 alone edits shared top-level wiring and whole-CPU integration tests, coordinates approved shared-interface/master updates, and runs integrated static regression after each merge. Quartus is a shared final gate for all four members. No two owners edit the same file concurrently.

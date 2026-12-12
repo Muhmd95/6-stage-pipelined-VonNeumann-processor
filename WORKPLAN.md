@@ -26,7 +26,7 @@ Handoffs specify exact ports and widths, reset/edge behavior, valid/hold/flush b
 
 ## Repository layout and Git preparation
 
-- Keep tracked project documentation in lowercase `docs/` (`Architecture_Spec.md`, `Architecture_Project_F26.pdf`, `plans/`, `units/`); keep `WORKPLAN.md` and `AGENTS.md` at the repository root. Implement RTL in `rtl/`, assembler in `scripts/`, focused/integrated tests in their owner-specific test locations, and board sources in `board/` as they are created.
+- Keep tracked project documentation in lowercase `docs/` (`Architecture_Project_F26.pdf`, `plans/`, `units/`); `WORKPLAN.md` and `AGENTS.md` stay at the repository root. Private working material (`Architecture_Spec.md`, `Final-Design.drawio.xml`, `Phase1_Arch_Project.pdf`, `Local/External/`) stays ignored and out of the published tree. Implement RTL in `rtl/`, assembler in `scripts/`, focused/integrated tests in their owner-specific test locations, and board sources in `board/` as they are created.
 - `Local/` stays ignored for private/external material. Do not copy or publish files from there or another checkout without an explicit user-approved file list. The extra local drawings/PDFs under `docs/` are not automatically approved for publication.
 - Preserve existing staged, unstaged and untracked work; do not bulk-stage the directory. Review `git status` and `git diff --cached` before selecting files for a future commit or push. `master` is the integration branch; use short branches from current `origin/master`, review and merge one at a time, never force-push or replace history.
 

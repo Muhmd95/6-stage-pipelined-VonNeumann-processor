@@ -186,6 +186,11 @@ pc_en     <= to_sl(boot_st = BOOT_RUN) and fetch_granted and if_id_en and
              (not hw_active) and (not load_pc_in_pipe) and (not hlt_in_pipe);
 ```
 
+**`drain_consume_w2` has a partner outside this file.** This equation is only
+correct if the Word-2 cargo capture in `id_ex1_reg` is *not* killed by
+`hw_draining`. See §8 for the trace and the exact change required in Agent 1's
+and Agent 2's files.
+
 ---
 
 ## 4. Sequential FSM Transitions (`rising_edge(clk)`, gated by `global_en = '1'`)
@@ -193,21 +198,39 @@ pc_en     <= to_sl(boot_st = BOOT_RUN) and fetch_granted and if_id_en and
 ### 4.1 `swap_phase_q` & `sw_int_step_q`
 
 ```vhdl
--- SWAP 1-FF phase:
+-- SWAP 1-FF phase.  Master §6.3: "cleared on Rst or FlushID; held on any ID
+-- stall".  A SWAP is one word, so its own issue cannot raise flush_id
+-- (id_blocks_younger covers only RET/RTI/HLT/SW-INT-step-1).  A FlushID can
+-- therefore only come from an older redirect / RET / HLT, and the half-finished
+-- SWAP must restart at phase 0.  flush_id does not depend on swap_phase_q, so
+-- this adds no combinational loop.
 if rst = '1' or ex2_mispredict = '1' then
+    swap_phase_q  <= '0';
+    sw_int_step_q <= '0';               -- speculative SW INT flushed by older branch resets step!
+elsif flush_id = '1' then
     swap_phase_q <= '0';
+    if (sw_int_active = '1') and (id_stall = '0') then
+        sw_int_step_q <= not sw_int_step_q;
+        -- SW INT step 1 raises flush_id by design (id_blocks_younger), so this
+        -- toggle is always 1 -> 0: the intended end of the micro-sequence.
+        -- Step 0 can never see flush_id = 1 (see §3.5), so 0 -> 1 is unaffected.
+    end if;
 elsif if_id_v = '1' and id_is_swap = '1' and id_stall = '0' and hw_active = '0' and
       load_pc_in_pipe = '0' and hlt_in_pipe = '0' then
     swap_phase_q <= not swap_phase_q;   -- 0 -> 1 after Phase 0, 1 -> 0 after Phase 1
 end if;
 
 -- SW INT 1-FF step:
-if rst = '1' or ex2_mispredict = '1' then
-    sw_int_step_q <= '0';               -- speculative SW INT flushed by older branch resets step!
-elsif sw_int_active = '1' and id_stall = '0' then
-    sw_int_step_q <= not sw_int_step_q; -- 0 -> 1 after µop 1, 1 -> 0 after µop 2
-end if;
+if ex2_mispredict = '1' then
+    sw_int_step_q <= '0';
+elsif ...
 ```
+
+*Reset note:* `rst` clears all six flip-flops. `ex2_mispredict` clears both phase
+bits. `flush_id` clears only `swap_phase_q` (plus the step-1 → 0 toggle above).
+The `elsif` order matters: a FlushID on the edge where Phase 0 would toggle must
+win, or a killed SWAP would leave the FSM in phase 1 and the next SWAP would
+execute Phase 1 first.
 
 ### 4.2 Hardware Interrupt Latch & 5-State FSM
 
@@ -249,12 +272,13 @@ end case;
 
 ## 5. Edge Cases & Verification Checklist
 
-1. **HW interrupt during a 2-word instruction in `IF/ID`:** `hw_draining` blocks NEW fetches while letting the 2-word op in `IF/ID` capture Word 2 and drain through WB; `PC_reg` advances past Word 2, so `PC_save = PC_reg` is exact.
+1. **HW interrupt during a 2-word instruction in `IF/ID`:** `hw_draining` blocks NEW fetches while letting the 2-word op in `IF/ID` capture Word 2 and drain through WB; `PC_reg` advances exactly once (`drain_consume_w2`), so `PC_save = PC_reg` is exact — **provided the cargo capture in `id_ex1_reg` is not gated by `hw_draining`. See §8 for the change that file needs.**
 2. **HW interrupt with a taken branch in EX2:** The branch executes and updates `PC_reg <= BR_DST` during `HW_DRAIN`; once empty, HW µop 1 pushes `BR_DST`, so `RTI` resumes at `BR_DST`.
 3. **Speculative SW `INT` behind a taken branch:** `ex2_mispredict = '1'` kills `IF/ID` and clears `sw_int_step_q <= '0'`.
-4. **HW interrupt while halted (`HLT`):** `global_en = '0'` freezes all HDU flip-flops, so `HLT` remains halted until `rst`.
-5. **Back-to-back `SWAP` after `POP`:** `load_use_stall` holds Phase 0 (keeping `swap_phase_q = '0'`), then launches Phase 0 and Phase 1 on consecutive cycles.
-6. **`HLT` / `RET` / `RTI` / INT µop 2 in `ID/EX1` must not be bubbled.** See §6.
+4. **SWAP killed by *any* `flush_id`:** an older `RET`/`RTI`/`HLT`/branch (not only `ex2_mispredict`) clears `swap_phase_q`, so the next SWAP starts at Phase 0. Covered by scenario 6b.
+5. **HW interrupt while halted (`HLT`):** `global_en = '0'` freezes all HDU flip-flops, so `HLT` remains halted until `rst`.
+6. **Back-to-back `SWAP` after `POP`:** `load_use_stall` holds Phase 0 (keeping `swap_phase_q = '0'`), then launches Phase 0 and Phase 1 on consecutive cycles.
+7. **`HLT` / `RET` / `RTI` / INT µop 2 in `ID/EX1` must not be bubbled.** See §6.
 
 ---
 
@@ -307,17 +331,106 @@ and `R_src` to `Rb`, and Phase 0 writes `Ra`.
 
 ---
 
-## 8. Observed results
+## 8. HW DRAIN with a 2-word instruction — the half of the contract this file cannot enforce
+
+Master §6.4 says DRAIN lets `IF/ID`, "including any 2-word op", drain until all
+five stage valids are `0`. This file supplies one half of that promise:
+
+* `bubble_e1` uses `(hw_draining AND NOT if_id_v)`, so the instruction sitting
+  in `IF/ID` is **not** bubbled — it may still issue.
+* `drain_consume_w2 = hw_draining AND if_id_v AND id_w_2word` adds *one* PC
+  advance during DRAIN, so `PC_reg` ends one past Word 2 and the µop-1 payload
+  (`MemData_sel = 10`, `PC_reg + 0`) is the next un-executed instruction instead
+  of the immediate word.
+
+The other half lives where Word 2 is captured (`id_ex1_reg.Imm`, Agent 1) and
+**cannot be fixed from this file**: the Word-2 capture must not be qualified by
+`hw_draining`.
+
+Master §4.3 writes the cargo path as
+`fetch_granted AND (NOT fetch_kill) AND IF_ID_EN AND id_is_2word` with
+`fetch_kill = Rst OR FlushID OR hw_draining`. With that term the cargo is never
+latched during DRAIN, so `PC_reg` advances for nothing, the instruction is
+silently dropped, and `RTI` resumes on the immediate word:
+
+| Cycle | `hw_draining` | `IF/ID` | `q` (cargo) | cargo capture | `PC_reg` | pushed `PC_save` | resumes at |
+|---|---|---|---|---|---|---|---|
+| n   | 0 | `CALL f` w=1 | Word 2 | — (request in flight) | A+1 | — | — |
+| n+1 | 1 | `CALL f` w=1 | Word 2 | **blocked by `hw_draining`** | A+1 (held) | A+2 | A+2 — `CALL` skipped |
+| n+2 | 1 | bubble | Word 2 | — | A+1 | A+2 | — |
+
+Correct behaviour (the one `drain_consume_w2` assumes):
+
+| Cycle | `hw_draining` | `IF/ID` | `q` (cargo) | cargo capture | `PC_reg` | pushed `PC_save` | resumes at |
+|---|---|---|---|---|---|---|---|
+| n   | 0 | `CALL f` w=1 | Word 2 | — (request in flight) | A+1 | — | — |
+| n+1 | 1 | `CALL f` w=1 | Word 2 | **yes** (`Rst`/`FlushID` only) | A+2 | A+2 | next instruction |
+
+**Required change (Agent 1 `id_ex1_reg`; Agent 2 Word-2 routing):** the cargo
+gate is `fetch_granted AND IF_ID_EN AND id_is_2word AND NOT FlushID` — i.e.
+`fetch_kill` must be qualified `AND (NOT id_is_2word)`, or the `hw_draining` term
+removed from the cargo path only. `FlushID` is sufficient protection on its own:
+it already covers an EX2 mispredict, a `RET`/`RTI`/`HLT` in flight, and interrupt
+µop injection, and `bubble_e1` independently kills the `ID/EX1` valid of any
+younger instruction. Word-1 capture (the `IF/ID` write) keeps `hw_draining` and
+is unaffected.
+
+Verified here: `tb_hazard_detection_unit` scenario 7c holds
+`if_id_v='1' AND id_w_2word='1'` across a HWINT and asserts DRAIN gives
+`flush_id='0'`, `bubble_e1='0'`, `if_id_en='1'`, `pc_en='1'`; that the FSM stays
+in `HW_DRAIN` while `IF/ID` is still valid; and that `bubble_e1='1'`,
+`pc_en='0'` once `IF/ID` is empty. Removing `drain_consume_w2` from `pc_en`
+fails the scenario, and so does bubbling `IF/ID` unconditionally during DRAIN.
+
+---
+
+## 9. Why `pc_en` keeps the Unit 04 equation
+
+Two equations exist for the same signal:
+
+| Source | Equation |
+|---|---|
+| Master §4.2 / Unit 02 | `(boot_st = RUN) AND fetch_granted AND IF_ID_EN AND (NOT hw_draining)` |
+| Unit 04 / this RTL | the same, plus `AND (NOT hw_active) AND (NOT load_pc_in_pipe) AND (NOT hlt_in_pipe)`, and `((NOT hw_draining) OR drain_consume_w2)` |
+
+This file keeps the longer form because the short one cannot express four real
+situations:
+
+* `hw_active` (`PUSH`/`LOAD`/`WAIT_MEM`): the injected µop owns the RAM port and
+  the PC must not walk away from the `PC_save` it just pushed.
+* `load_pc_in_pipe`: between a `RET`/`RTI`/INT-µop2 issuing and its
+  `LOAD_PC_MEM` edge, an advance would race the vector load and could admit a
+  younger instruction.
+* `hlt_in_pipe`: once a `HLT` has issued, no further fetch may advance, or the
+  instruction after `HLT` is captured before WB drops `global_en`.
+* `drain_consume_w2`: master §6.4 promises the 2-word op drains; without one
+  advance the pushed `PC_save` is the immediate word (§8).
+
+All of the extra terms except the last only *remove* `pc_en` pulses relative to
+the short form, so the master's penalty table is unaffected; `drain_consume_w2`
+adds exactly the single DRAIN pulse that §6.4 requires. `pc_en` has one driver,
+this file.
+
+---
+
+## 10. Observed results
 
 Recorded 2026-12-12 with GHDL 6.1.0, `--std=93`, transcript in
 `sim/tb_agent3/logs/agent3_ghdl_2026-12-12.log`: `tb_hazard_detection_unit`
-**PASS (61 checks)**, including the §6 regression (scenario 2) and the R0
-load-use case.
+**PASS (75 checks)**, including the §6 regression (scenario 2), the R0 load-use
+case, scenario 6b (`flush_id` clears the SWAP phase without any mispredict) and
+scenario 7c (§8: DRAIN does not flush/bubble a 2-word op and gives exactly one
+PC advance).
 
-Mutation check: forcing `bubble_e1` back to the `load_pc_in_pipe`/`hlt_in_pipe`
-terms reproduces the §6 defect and the suite reports
-`MISMATCH P1 HLT in ID/EX1 must NOT bubble expected '0' got '1'`, which is the
-evidence that the regression is real rather than vacuous.
+Mutation checks (each re-injected and observed to fail):
+
+| Mutation | Failing check printed |
+|---|---|
+| `bubble_e1` back to `load_pc_in_pipe`/`hlt_in_pipe` | `MISMATCH P1 HLT in ID/EX1 must NOT bubble` |
+| R0 load-use qualifier forced to `'1'` | `MISMATCH load into R0 does not stall` |
+| `elsif flush_id` branch removed | `MISMATCH flush_id clears SWAP phase` |
+| `drain_consume_w2` removed from `pc_en` | `MISMATCH drain consumes Word 2: one PC advance` |
+| drain bubbles `IF/ID` unconditionally | `MISMATCH drain lets the 2-word op issue` |
 
 Simulation only — no Quartus synthesis, M10K inference or timing result exists
 for this file.

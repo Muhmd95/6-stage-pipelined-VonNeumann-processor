@@ -153,6 +153,12 @@ Both `rst` and `flush_e2` assign `q <= (others => '0')`, which clears `v` **and*
 Bit 0 must be `regwrite_eff`, never raw `id_ex1_reg_write`: that single choice stops
 R0 from being written and stops R0 producers from forwarding, with no other file involved.
 
+**Dynamic build (when/if approved):** `pred_taken` is appended at **bit 133** and
+`WIDTH` becomes 134. No existing field moves, so every slice above stays valid;
+only `q(133)` is added. `rst`/`flush_e2` already assign `(others => '0')`, so the
+new bit clears with the rest. Enabling the generic must not renumber bits 132..0,
+or Agent 4's top-level slices break silently.
+
 ---
 
 ## 4. EX1 Glue Muxes (in `rtl/top/processor_top.vhd`)
@@ -216,7 +222,7 @@ Recorded 2026-12-12 with GHDL 6.1.0, `--std=93`, transcript in
 | `tb_ccr` | **PASS (33 checks)** |
 | `tb_forwarding_unit` | **PASS (17 checks)** |
 | `tb_ex1_ex2_reg` | **PASS (139 checks)** — one-hot walk over all 133 bit positions |
-| `tb_hazard_detection_unit` | **PASS (61 checks)** |
+| `tb_hazard_detection_unit` | **PASS (75 checks)** |
 
 Two mutation checks confirm the suites are not vacuous:
 

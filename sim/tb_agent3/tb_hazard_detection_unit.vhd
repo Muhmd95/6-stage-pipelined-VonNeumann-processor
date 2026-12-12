@@ -7,6 +7,10 @@
 -- With the original single-flavour equation bubble_e1 would be '1' here, the
 -- instruction would be cleared one cycle after entering ID/EX1, and neither
 -- HLT nor RET would ever reach MEM/WB.
+--
+-- Scenario 6b pins "FlushID clears the SWAP phase" (master §6.3) and scenario
+-- 7c pins the DRAIN half of the 2-word contract: the op in IF/ID must not be
+-- flushed or bubbled, and PC must advance exactly once (drain_consume_w2).
 --=============================================================================
 
 library ieee;
@@ -351,6 +355,28 @@ begin
         wait until falling_edge(clk);
         ex2_mispredict <= '0';
 
+        -- 6b. any FlushID (not just a mispredict) clears the SWAP phase -------
+        -- A RET / RTI / HLT / older redirect raises flush_id without
+        -- ex2_mispredict.  A half-finished SWAP must restart at phase 0,
+        -- otherwise the next SWAP would execute phase 1 first.
+        clear_all;
+        if_id_v    <= '1';
+        id_is_swap <= '1';
+        wait until rising_edge(clk);
+        wait for 1 ns;
+        check_sl(swap_phase, '1', "phase set before RET flush");
+        wait until falling_edge(clk);
+        if_id_v        <= '0';
+        id_is_swap     <= '0';
+        id_ex1_v       <= '1';
+        id_ex1_load_pc <= '1';
+        wait for 1 ns;
+        check_sl(flush_id, '1', "RET in ID/EX1 flushes ID");
+        wait until rising_edge(clk);
+        wait for 1 ns;
+        check_sl(swap_phase, '0', "flush_id clears SWAP phase");
+        wait until falling_edge(clk);
+
         -- 7. hardware interrupt: DRAIN, PUSH, LOAD, WAIT_MEM, IDLE ------------
         clear_all;
         wait until falling_edge(clk);
@@ -399,6 +425,51 @@ begin
         wait until falling_edge(clk);
         hwint_in  <= '0';
         global_en <= '1';
+
+        -- 7c. HW interrupt while a 2-word op is still in IF/ID ----------------
+        -- The op must be allowed to finish: no flush, no bubble, and exactly
+        -- one PC advance (drain_consume_w2) so PC_save lands past Word 2
+        -- instead of on the immediate word.
+        clear_all;
+        if_id_v       <= '1';
+        id_w_2word    <= '1';
+        fetch_granted <= '1';
+        wait until falling_edge(clk);
+        hwint_in <= '1';
+        wait until rising_edge(clk);          -- pending latched
+        wait until falling_edge(clk);
+        hwint_in <= '0';
+        wait until rising_edge(clk);          -- IDLE -> DRAIN
+        wait for 1 ns;
+        check_slv(hw_state_dbg, HW_DRAIN, "drain entered, 2-word op in ID");
+        check_sl(flush_id, '0', "drain does not flush the 2-word op");
+        check_sl(bubble_e1, '0', "drain lets the 2-word op issue");
+        check_sl(if_id_en, '1', "drain does not hold the 2-word op");
+        check_sl(pc_en, '1', "drain consumes Word 2: one PC advance");
+        wait until rising_edge(clk);          -- IF/ID still occupied
+        wait for 1 ns;
+        check_slv(hw_state_dbg, HW_DRAIN, "drain waits for ID to empty");
+        wait until falling_edge(clk);
+        if_id_v    <= '0';
+        id_w_2word <= '0';
+        wait for 1 ns;
+        check_sl(bubble_e1, '1', "empty ID bubbles EX1 while draining");
+        check_sl(pc_en, '0', "PC held once the 2-word op is gone");
+        check_sl(flush_id, '0', "drain relies on if_take_valid, not flush");
+        wait until rising_edge(clk);
+        wait for 1 ns;
+        check_slv(hw_state_dbg, HW_PUSH, "drain -> push once ID is empty");
+
+        -- 7c cont.: walk the FSM back to IDLE so later scenarios start clean
+        wait until rising_edge(clk);          -- PUSH -> LOAD
+        wait until rising_edge(clk);          -- LOAD -> WAIT_MEM
+        wait until falling_edge(clk);
+        load_pc_mem_valid <= '1';
+        wait until rising_edge(clk);          -- WAIT_MEM -> IDLE
+        wait for 1 ns;
+        check_slv(hw_state_dbg, HW_IDLE, "2-word drain recovery complete");
+        wait until falling_edge(clk);
+        load_pc_mem_valid <= '0';
 
         -- 8. software interrupt micro-sequence -------------------------------
         clear_all;

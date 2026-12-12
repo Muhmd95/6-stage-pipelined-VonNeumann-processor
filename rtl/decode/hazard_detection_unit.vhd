@@ -144,6 +144,7 @@ architecture rtl of hazard_detection_unit is
     signal wait_mem          : std_logic;
     signal hw_uop1_i         : std_logic;
     signal if_id_en_i        : std_logic;
+    signal flush_id_i        : std_logic;
 
     -- VHDL-93 has no implicit boolean -> std_logic conversion, and an
     -- expression such as (a and (x = y)) mixes the two types.  b2s keeps the
@@ -229,8 +230,9 @@ begin
     flush_e2 <= ex2_mispredict;
     flush_e1 <= ex2_mispredict;
 
-    flush_id <= ex2_mispredict or load_pc_in_pipe or hlt_in_pipe or
-                hw_active or id_blocks_younger;
+    flush_id_i <= ex2_mispredict or load_pc_in_pipe or hlt_in_pipe or
+                  hw_active or id_blocks_younger;
+    flush_id   <= flush_id_i;
 
     -- ---------------------------------------------------------------------
     -- Bubbles refuse NEWCOMERS only; never the instruction already in ID/EX1.
@@ -281,6 +283,21 @@ begin
 
     -- ---------------------------------------------------------------------
     -- PC enable: the only driver of this signal.
+    --
+    -- Deliberately NOT the short master/Unit 02 form
+    -- (boot & fetch_granted & if_id_en & ~hw_draining).  Three extra terms are
+    -- needed and each covers a real event:
+    --   ~hw_active        the injected uop owns the RAM port and the PC
+    --   ~load_pc_in_pipe  PC must not move while RET/RTI/INT-uop2 loads it
+    --   ~hlt_in_pipe      no fetch may slip in behind a retiring HLT
+    -- drain_consume_w2 is the fourth: during DRAIN the PC advances exactly
+    -- once so a 2-word instruction in IF/ID can take its Word 2 and leave
+    -- PC_save = PC_reg pointing at the next un-executed instruction.
+    --
+    -- That fix has a partner outside this file: the Word-2 capture in
+    -- id_ex1_reg must NOT be qualified by hw_draining, otherwise the cargo is
+    -- never latched, PC has advanced for nothing and RTI resumes on the
+    -- immediate word.  See docs/units/04_Hazard_Detection_Unit.md §8.
     -- ---------------------------------------------------------------------
     drain_consume_w2 <= hw_draining_i and if_id_v and id_w_2word;
 
@@ -322,11 +339,28 @@ begin
                     if ex2_mispredict = '1' then
                         swap_phase_q  <= '0';
                         sw_int_step_q <= '0';
+
+                    elsif flush_id_i = '1' then
+                        -- Master §6.3: "cleared on Rst or FlushID; held on any
+                        -- ID stall".  A SWAP is one word, so its own issue never
+                        -- raises flush_id (id_blocks_younger covers only
+                        -- RET/RTI/HLT/SW-INT-step-1).  A flush can therefore only
+                        -- arrive from an older redirect / RET / HLT, and the
+                        -- half-finished SWAP must restart at phase 0.
+                        -- The SW interrupt's step-1 cycle DOES raise flush_id by
+                        -- design; clearing there is the intended end of the
+                        -- micro-sequence, so the step bit still toggles 1 -> 0.
+                        swap_phase_q <= '0';
+                        if (sw_int_active = '1') and (id_stall = '0') then
+                            sw_int_step_q <= not sw_int_step_q;
+                        end if;
+
                     elsif (if_id_v = '1') and (id_is_swap = '1') and
                           (id_stall = '0') and (hw_active = '0') and
                           (load_pc_in_pipe = '0') and (hlt_in_pipe = '0') then
                         -- one toggle per SWAP issue: phase 0 -> 1, phase 1 -> 0
                         swap_phase_q <= not swap_phase_q;
+
                     elsif (sw_int_active = '1') and (id_stall = '0') then
                         sw_int_step_q <= not sw_int_step_q;
                     end if;

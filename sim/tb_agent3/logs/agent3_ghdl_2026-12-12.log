@@ -1,6 +1,7 @@
 === GHDL regression, Agent 3 (Units 04/05/06) ===
 tool : GHDL 6.1.0 (6.0.0.r794.g4422d603f.dirty) [Dunoon edition]
 std  : --std=93 (VHDL-93)   sim only, NOT a Quartus/synthesis result
+files: 5 RTL + tb_pkg + 5 benches, analyze errors = 0
 
 --- tb_alu
 C:\Users\hashe\Desktop\6-stage-pipelined-VonNeumann-processor\sim\tb_agent3\tb_pkg.vhd:128:13:@22ns:(report note): tb_alu: PASS (88 checks)
@@ -11,9 +12,11 @@ C:\Users\hashe\Desktop\6-stage-pipelined-VonNeumann-processor\sim\tb_agent3\tb_p
 --- tb_ex1_ex2_reg
 C:\Users\hashe\Desktop\6-stage-pipelined-VonNeumann-processor\sim\tb_agent3\tb_pkg.vhd:128:13:@1410ns:(report note): tb_ex1_ex2_reg: PASS (139 checks)
 --- tb_hazard_detection_unit
-C:\Users\hashe\Desktop\6-stage-pipelined-VonNeumann-processor\sim\tb_agent3\tb_pkg.vhd:128:13:@211ns:(report note): tb_hazard_detection_unit: PASS (61 checks)
+C:\Users\hashe\Desktop\6-stage-pipelined-VonNeumann-processor\sim\tb_agent3\tb_pkg.vhd:128:13:@311ns:(report note): tb_hazard_detection_unit: PASS (75 checks)
 
---- mutation check 1: bubble_e1 forced back to *_in_pipe (expect FAIL)
-MISMATCH P1 HLT in ID/EX1 must NOT bubble expected '0' got '1'  [observed, see transcript in commit message]
---- mutation check 2: R0 load-use qualifier forced to '1' (expect FAIL)
-MISMATCH load into R0 does not stall expected '1' got '0'  [observed]
+--- mutation checks: each bug re-injected, suite must FAIL ---
+1 bubble_e1 -> *_in_pipe          : MISMATCH P1 HLT in ID/EX1 must NOT bubble expected '0' got '1'
+2 R0 load-use qualifier -> '1'    : MISMATCH load into R0 does not stall expected '1' got '0'
+3 'elsif flush_id' branch removed : MISMATCH flush_id clears SWAP phase expected '0' got '1'
+4 drain_consume_w2 removed        : MISMATCH drain consumes Word 2: one PC advance expected '1' got '0'
+5 drain bubbles IF/ID always      : MISMATCH drain lets the 2-word op issue expected '0' got '1'

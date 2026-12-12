@@ -106,8 +106,12 @@ begin
     p_reg : process (clk)
     begin
         if rising_edge(clk) then
-            if global_en = '1' then
-                if (rst = '1') or (flush_e2 = '1') then
+            -- rst before global_en: a reset after HLT must clear the pipeline
+            -- register even though global_en is '0' (see Unit 06).
+            if rst = '1' then
+                q_s <= (others => '0');
+            elsif global_en = '1' then
+                if flush_e2 = '1' then
                     q_s <= (others => '0');
                 else
                     q_s <= d_in;

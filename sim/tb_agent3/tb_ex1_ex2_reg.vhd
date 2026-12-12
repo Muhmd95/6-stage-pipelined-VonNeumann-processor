@@ -51,6 +51,7 @@ begin
 
     stim : process
         constant ZERO : std_logic_vector(WIDTH - 1 downto 0) := (others => '0');
+        constant ONES : std_logic_vector(WIDTH - 1 downto 0) := (others => '1');
         variable exp  : std_logic_vector(WIDTH - 1 downto 0);
     begin
         -- 1. reset clears the whole word -------------------------------------
@@ -112,6 +113,23 @@ begin
         check_slv(q, ZERO, "rst beats d_in");
         wait until falling_edge(clk);
         rst <= '0';
+
+        -- 7. rst must still clear while global_en = 0 (machine halted) --------
+        wait until falling_edge(clk);
+        global_en <= '1';
+        d_in      <= (others => '1');
+        wait until rising_edge(clk);
+        wait for 1 ns;
+        check_slv(q, ONES, "loaded before halt");
+        wait until falling_edge(clk);
+        global_en <= '0';
+        rst       <= '1';
+        wait until rising_edge(clk);
+        wait for 1 ns;
+        check_slv(q, ZERO, "rst clears while global_en=0");
+        wait until falling_edge(clk);
+        rst       <= '0';
+        global_en <= '1';
 
         end_suite("tb_ex1_ex2_reg");
         sim_run <= '0';

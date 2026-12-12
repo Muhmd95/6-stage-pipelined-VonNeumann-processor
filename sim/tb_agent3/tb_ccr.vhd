@@ -177,6 +177,28 @@ begin
         check_sl(n_out, '0', "reset again N");
         check_sl(c_out, '0', "reset again C");
 
+        -- 12. reset must work while the machine is HALTED (global_en = '0') ---
+        -- HLT drops global_en.  If rst sits inside the global_en gate, a reset
+        -- pressed after HLT never clears the flags: the CPU restarts with the
+        -- halted program's Z/N/C.  rst therefore has priority over global_en.
+        wait until falling_edge(clk);
+        rst       <= '0';
+        global_en <= '1';
+        ex1_valid <= '1'; ccr_en <= "11"; alu_z <= '1'; alu_n <= '1'; alu_c <= '1';
+        wait until rising_edge(clk); wait for 1 ns;
+        check_sl(z_out, '1', "pre-halt Z set");
+        wait until falling_edge(clk);
+        global_en <= '0';
+        ex1_valid <= '0';
+        rst       <= '1';
+        wait until rising_edge(clk); wait for 1 ns;
+        check_sl(z_out, '0', "reset while halted Z");
+        check_sl(n_out, '0', "reset while halted N");
+        check_sl(c_out, '0', "reset while halted C");
+        wait until falling_edge(clk);
+        rst       <= '0';
+        global_en <= '1';
+
         end_suite("tb_ccr");
         sim_run <= '0';
         wait;

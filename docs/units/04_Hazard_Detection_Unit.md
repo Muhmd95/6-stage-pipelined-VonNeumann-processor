@@ -62,6 +62,12 @@
 | `intr_pending_q` | 1 | `'0'` | Latched hardware interrupt request (cleared only after HW µop 2 completes MEM) |
 | `hw_state_q` | 3 (or 2+1) | `HW_IDLE` | 5-state HW interrupt FSM: `HW_IDLE(000)`, `HW_DRAIN(001)`, `HW_PUSH(010)`, `HW_LOAD(011)`, `HW_WAIT_MEM(100)` |
 
+**Reset ordering (defect found 2026-12-12):** in the clocked process `rst` is tested **before**
+`global_en`. `HLT` drops `global_en` and `rst` is the only wake path out of `HLT`, so a reset
+hidden behind `if global_en = '1'` would leave a half-finished SWAP phase and a stale interrupt
+FSM/`intr_pending_q` behind after reset. The same ordering is used in `ccr.vhd` and
+`ex1_ex2_reg.vhd` (Unit 06 §2). Pinned by scenario 10 below.
+
 ---
 
 ## 3. Exact Combinational Equations
@@ -193,7 +199,7 @@ and Agent 2's files.
 
 ---
 
-## 4. Sequential FSM Transitions (`rising_edge(clk)`, gated by `global_en = '1'`)
+## 4. Sequential FSM Transitions (`rising_edge(clk)`; `rst` before `global_en`)
 
 ### 4.1 `swap_phase_q` & `sw_int_step_q`
 
@@ -235,7 +241,8 @@ execute Phase 1 first.
 ### 4.2 Hardware Interrupt Latch & 5-State FSM
 
 ```vhdl
--- Everything below is inside if rising_edge(clk) then if global_en = '1' then
+-- rst clears all six flip-flops and sits OUTSIDE the global_en gate (§2).
+-- Everything below the reset branch is inside if rising_edge(clk) and global_en = '1'.
 hwint_prev_q <= hwint_in;               -- edge detector is gated too: an edge
                                         -- arriving while halted is ignored
 if rst = '1' then
@@ -276,7 +283,7 @@ end case;
 2. **HW interrupt with a taken branch in EX2:** The branch executes and updates `PC_reg <= BR_DST` during `HW_DRAIN`; once empty, HW µop 1 pushes `BR_DST`, so `RTI` resumes at `BR_DST`.
 3. **Speculative SW `INT` behind a taken branch:** `ex2_mispredict = '1'` kills `IF/ID` and clears `sw_int_step_q <= '0'`.
 4. **SWAP killed by *any* `flush_id`:** an older `RET`/`RTI`/`HLT`/branch (not only `ex2_mispredict`) clears `swap_phase_q`, so the next SWAP starts at Phase 0. Covered by scenario 6b.
-5. **HW interrupt while halted (`HLT`):** `global_en = '0'` freezes all HDU flip-flops, so `HLT` remains halted until `rst`.
+5. **HW interrupt while halted (`HLT`):** `global_en = '0'` freezes all HDU flip-flops except `rst`, so `HLT` remains halted until `rst` (which clears the FSM, phase and pending latch — see §2).
 6. **Back-to-back `SWAP` after `POP`:** `load_use_stall` holds Phase 0 (keeping `swap_phase_q = '0'`), then launches Phase 0 and Phase 1 on consecutive cycles.
 7. **`HLT` / `RET` / `RTI` / INT µop 2 in `ID/EX1` must not be bubbled.** See §6.
 
@@ -417,10 +424,10 @@ this file.
 
 Recorded 2026-12-12 with GHDL 6.1.0, `--std=93`, transcript in
 `sim/tb_agent3/logs/agent3_ghdl_2026-12-12.log`: `tb_hazard_detection_unit`
-**PASS (75 checks)**, including the §6 regression (scenario 2), the R0 load-use
-case, scenario 6b (`flush_id` clears the SWAP phase without any mispredict) and
+**PASS (78 checks)**, including the §6 regression (scenario 2), the R0 load-use
+case, scenario 6b (`flush_id` clears the SWAP phase without any mispredict),
 scenario 7c (§8: DRAIN does not flush/bubble a 2-word op and gives exactly one
-PC advance).
+PC advance) and scenario 10 (reset clears phase/FSM while halted, `global_en='0'`).
 
 Mutation checks (each re-injected and observed to fail):
 
@@ -431,6 +438,7 @@ Mutation checks (each re-injected and observed to fail):
 | `elsif flush_id` branch removed | `MISMATCH flush_id clears SWAP phase` |
 | `drain_consume_w2` removed from `pc_en` | `MISMATCH drain consumes Word 2: one PC advance` |
 | drain bubbles `IF/ID` unconditionally | `MISMATCH drain lets the 2-word op issue` |
+| `rst` gated by `global_en` in `hazard_detection_unit.vhd` | `MISMATCH reset while halted clears swap phase expected '0' got '1'` |
 
 Simulation only — no Quartus synthesis, M10K inference or timing result exists
 for this file.

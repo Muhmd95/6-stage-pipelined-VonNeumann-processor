@@ -496,6 +496,29 @@ begin
         check_sl(int_inject_uop2, '0', "idle inject uop2 low");
         check_sl(int_inject_hw_uop1, '0', "idle hw uop1 low");
 
+        -- 10. reset must work while HALTED (global_en = '0') ------------------
+        -- Same defect class as the CCR: HLT drops global_en, so a reset that is
+        -- hidden behind the global_en gate leaves a half-finished SWAP phase and
+        -- a stale interrupt FSM behind.  rst has priority over global_en.
+        clear_all;
+        if_id_v    <= '1';
+        id_is_swap <= '1';
+        wait until rising_edge(clk);
+        wait for 1 ns;
+        check_sl(swap_phase, '1', "phase set before halt");
+        wait until falling_edge(clk);
+        if_id_v    <= '0';
+        id_is_swap <= '0';
+        global_en  <= '0';
+        rst        <= '1';
+        wait until rising_edge(clk);
+        wait for 1 ns;
+        check_sl(swap_phase, '0', "reset while halted clears swap phase");
+        check_slv(hw_state_dbg, "000", "reset while halted -> HW_IDLE");
+        wait until falling_edge(clk);
+        rst       <= '0';
+        global_en <= '1';
+
         end_suite("tb_hazard_detection_unit");
         sim_run <= '0';
         wait;

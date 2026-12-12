@@ -31,7 +31,7 @@ Use a 33-bit unsigned intermediate (`sum_33`, `diff_33`, `inc_33`) so carry/borr
 | `alu_op[3:0]` | Constant | `result[31:0]` | `c_out` |
 |---|---|---|---|
 | `"0000"` | `ALU_ADD` | `('0' & unsigned(a)) + ('0' & unsigned(b))` → bits `31:0` | bit `32` |
-| `"0001"` | `ALU_SUB` | `('0' & unsigned(a)) - ('0' & unsigned(b))` → bits `31:0` | bit `32` — **frozen as `C = borrow`**: `'1'` iff `unsigned(a) < unsigned(b)` |
+| `"0001"` | `ALU_SUB` | `('0' & unsigned(a)) - ('0' & unsigned(b))` → bits `31:0` | bit `32` — **`C = borrow` (user-confirmed, and `CMP` same)**: `'1'` iff `unsigned(a) < unsigned(b)` |
 | `"0010"` | `ALU_AND` | `a and b` | `'0'` *(ignored: `ccr_en="10"`)* |
 | `"0011"` | `ALU_NOT` | `not a` | `'0'` *(ignored: `ccr_en="10"`)* |
 | `"0100"` | `ALU_INC` | `('0' & unsigned(a)) + 1` → bits `31:0` | bit `32` |
@@ -46,7 +46,7 @@ Use a 33-bit unsigned intermediate (`sum_33`, `diff_33`, `inc_33`) so carry/borr
 - **`n_out <= result(31);`**
 - *VHDL-93 rule:* a comparison such as `(a and (x = y))` mixes `std_logic` with `boolean` and does not compile. Use the local `b2s()` helper (see Unit 04) wherever a comparison feeds a `std_logic` expression.
 - *Resource note:* `ALU_ADD`, `ALU_SUB`, and `ALU_INC` can share one 33-bit add/sub core in Quartus to save ~16 ALMs. **Not measured.**
-- *Flag meaning after `CMP a,b` with `C = borrow`:* `Z` ⇒ equal, `N` ⇒ signed `a < b`, `C` ⇒ unsigned `a < b`. `JC` therefore means unsigned-less-than. Agent 4's branch tests must match this.
+- *Flag meaning after `CMP a,b` with `C = borrow`:* `Z` ⇒ equal, `N` ⇒ signed `a < b`, `C` ⇒ unsigned `a < b`. `JC` therefore means unsigned-less-than. Agent 4's branch tests must match this. `CMP` has no opcode of its own in EX1: Unit 03 decodes `FN_CMP` as `alu_op=0001` (`ALU_SUB`), `ccr_en="11"`, `reg_write=0`, so `CMP` inherits exactly the `SUB` borrow and writes no register.
 
 ---
 
@@ -65,7 +65,7 @@ Use a 33-bit unsigned intermediate (`sum_33`, `diff_33`, `inc_33`) so carry/borr
 | `rti_flags` | in | `std_logic_vector(2 downto 0)` | — | `q(31 downto 29)` (`rti_flags(2)=Z, rti_flags(1)=N, rti_flags(0)=C`) |
 | `z_out`, `n_out`, `c_out` | out | `std_logic` | `'0'` | To `branch_unit`, EX2 interrupt packer, `processor_top` (`ccr_dbg = '0' & C & N & Z`) |
 
-### Per-Bit Priority Equations (`rising_edge(clk)`, gated by `global_en = '1'`)
+### Per-Bit Priority Equations (`rising_edge(clk)`; `rst` checked before `global_en`)
 
 Priority order: **`1. Rst` > `2. Valid RTI restore` > `3. Valid EX1 ALU write` > `4. Valid EX2 taken branch clear` > `5. Hold`**:
 
@@ -101,6 +101,14 @@ end if;
 ```
 *Notice how clean `ccr_en` bit decoding is:* `ccr_en(1) = '1'` means "write Z & N" (`10`, `11`), and `ccr_en(0) = '1'` means "write C" (`01`, `11`)!
 
+**Reset ordering (defect found 2026-12-12):** `rst` is tested **before** `global_en`, not inside it.
+`HLT` drops `global_en` (`halted_q` in Unit 09), and `rst` is the only wake path out of `HLT`, so
+a reset hidden behind `if global_en = '1'` would never clear `{Z,N,C}` after `HLT` — the CPU
+would restart from `M[0]` carrying the halted program's flags. The same ordering now applies in
+`ccr.vhd`, `ex1_ex2_reg.vhd` and `hazard_detection_unit.vhd`; `flush_e2`/`flush_id` stay inside
+the `global_en` branch (a frozen machine needs no flush). Pinned by `tb_ccr` scenario 12,
+`tb_ex1_ex2_reg` scenario 7 and `tb_hazard_detection_unit` scenario 10.
+
 ---
 
 ## 3. `rtl/execute1/ex1_ex2_reg.vhd` — EX1/EX2 Pipeline Register (133 bits static / 134 dynamic)
@@ -112,7 +120,7 @@ end if;
 - Data: `d_in : in std_logic_vector(WIDTH-1 downto 0)`, `q : out std_logic_vector(WIDTH-1 downto 0)`.
   The register is a **flat word** so that `processor_top.vhd` wires slices, not 30 named signals.
 
-Both `rst` and `flush_e2` assign `q <= (others => '0')`, which clears `v` **and** every side-effect control in one statement.
+Both `rst` and `flush_e2` assign `q <= (others => '0')`, which clears `v` **and** every side-effect control in one statement. `rst` is tested **before** `global_en` (see §2 "Reset ordering"), so a reset pressed while halted clears the whole word; `flush_e2` remains inside the `global_en` branch.
 
 ### Exact Field Map (Total = 133 FFs static / 134 FFs dynamic)
 
@@ -207,8 +215,8 @@ the contract, not a suggestion.
 
 ## 5. Verification Checklist
 
-1. `tb_alu.vhd`: test all 10 valid `Alu_Op[3:0]` codes, overflow/carry on `ADD`/`INC`/`SUB`, `SHL` carry for `shamt = 0, 1, 31`, `SHR` logical zero-fill, `PASS_B (0101)` vs `PASS_A (1101)`, and `SETC (1001)` (`c_out = '1'`).
-2. `ccr`: verify `flush_e1 = '1'` blocks flag writes of a killed younger EX1 ALU instruction; verify `RTI` restores `{Z,N,C}` from `q[31:29]` overriding EX1/EX2; verify dynamic-mode same-bit conflict (EX1 write beats EX2 clear).
+1. `tb_alu.vhd`: test all 10 valid `Alu_Op[3:0]` codes, overflow/carry on `ADD`/`INC`/`SUB`, `SUB`/`CMP` borrow for `a<b`, `a=b`, `a>b` and unsigned-vs-signed (`7FFFFFFF - 80000000`), `SHL` carry for `shamt = 0, 1, 31`, `SHR` logical zero-fill, `PASS_B (0101)` vs `PASS_A (1101)`, and `SETC (1001)` (`c_out = '1'`).
+2. `ccr`: verify `flush_e1 = '1'` blocks flag writes of a killed younger EX1 ALU instruction; verify `RTI` restores `{Z,N,C}` from `q[31:29]` overriding EX1/EX2; verify dynamic-mode same-bit conflict (EX1 write beats EX2 clear); verify `rst` clears the flags while `global_en = '0'` (halted).
 3. Verify `r1_fwd` and `r2_fwd` (NOT raw `id_ex1_r1`/`r2`) are latched into `EX1/EX2` so `ADD R1; STD R1, 0(R2)` stores the new `R1`.
 
 ### Observed results
@@ -218,16 +226,23 @@ Recorded 2026-12-12 with GHDL 6.1.0, `--std=93`, transcript in
 
 | Suite | Result |
 |---|---|
-| `tb_alu` | **PASS (88 checks)** |
-| `tb_ccr` | **PASS (33 checks)** |
+| `tb_alu` | **PASS (104 checks)** |
+| `tb_ccr` | **PASS (37 checks)** |
 | `tb_forwarding_unit` | **PASS (17 checks)** |
-| `tb_ex1_ex2_reg` | **PASS (139 checks)** — one-hot walk over all 133 bit positions |
-| `tb_hazard_detection_unit` | **PASS (75 checks)** |
+| `tb_ex1_ex2_reg` | **PASS (141 checks)** — one-hot walk over all 133 bit positions |
+| `tb_hazard_detection_unit` | **PASS (78 checks)** |
 
 Two mutation checks confirm the suites are not vacuous:
 
 * forcing `bubble_e1` back to the `*_in_pipe` terms ⇒ `MISMATCH P1 HLT in ID/EX1 must NOT bubble expected '0' got '1'`
 * forcing the R0 load-use qualifier to `'1'` ⇒ `MISMATCH load into R0 does not stall expected '1' got '0'`
+
+Four more, added with the reset-ordering fix (each re-injected in a scratch copy and observed to fail):
+
+* `if (rst = '1') and (global_en = '1')` in `ccr.vhd` - `MISMATCH reset while halted Z expected '0' got '1'`
+* same in `ex1_ex2_reg.vhd` - `MISMATCH rst clears while global_en=0 expected 0x000... got 0x1FFF...`
+* same in `hazard_detection_unit.vhd` - `MISMATCH reset while halted clears swap phase expected '0' got '1'`
+* `ALU_SUB` carry flipped to `not wide(32)` - `MISMATCH SUB a>b C expected '0' got '1'` (proves `C = borrow`, not `C = not borrow`)
 
 **These are simulation results only.** No Quartus synthesis, no M10K inference and no
 timing closure has been run for any file in this unit; all area figures remain estimates.

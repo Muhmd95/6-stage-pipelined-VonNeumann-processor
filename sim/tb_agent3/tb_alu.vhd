@@ -76,6 +76,18 @@ begin
         apply(x"00000005", x"00000005", ALU_SUB, x"00000000", '1', '0', '0', "SUB a=b");
         apply(x"00000000", x"00000001", ALU_SUB, x"FFFFFFFF", '0', '1', '1', "SUB 0-1");
 
+        -- CMP has no opcode of its own: Unit 03 decodes it as ALU_SUB with
+        -- RegWrite=0 and ccr_en="11", so CMP inherits exactly this borrow.
+        -- JZ uses Z, JN uses N, JC uses C='1' -> "a < b unsigned".
+        apply(x"00000005", x"00000005", ALU_SUB, x"00000000", '1', '0', '0', "CMP equal");
+        apply(x"00000003", x"00000005", ALU_SUB, x"FFFFFFFE", '0', '1', '1', "CMP less (JC taken)");
+
+        -- Unsigned and signed disagree here: 7FFFFFFF < 80000000 unsigned
+        -- (borrow = 1) although signed 7FFFFFFF > 80000000.  A borrow taken
+        -- from the sign bit instead of a 33-bit chain would return '0'.
+        apply(x"7FFFFFFF", x"80000000", ALU_SUB, x"FFFFFFFF", '0', '1', '1', "SUB unsigned borrow");
+        apply(x"FFFFFFFF", x"00000000", ALU_SUB, x"FFFFFFFF", '0', '1', '0', "SUB max - 0");
+
         -- Logic ---------------------------------------------------------------
         apply(x"F0F0F0F0", x"FF00FF00", ALU_AND, x"F000F000", '0', '1', '0', "AND");
         apply(x"0F0F0F0F", x"00000000", ALU_NOT, x"F0F0F0F0", '0', '1', '0', "NOT");

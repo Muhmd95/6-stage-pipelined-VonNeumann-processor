@@ -313,18 +313,19 @@ begin
     p_state : process (clk)
     begin
         if rising_edge(clk) then
-            if global_en = '1' then
+            -- rst before global_en: HLT drops global_en, so a reset pressed
+            -- after HLT would never clear the SWAP phase or the bare FSM
+            -- leftover of an interrupt sequence.  (See Unit 04 §2.)
+            if rst = '1' then
+                swap_phase_q   <= '0';
+                sw_int_step_q  <= '0';
+                hwint_prev_q   <= '0';
+                intr_pending_q <= '0';
+                hw_state_q     <= HW_IDLE;
 
-                if rst = '1' then
-                    swap_phase_q  <= '0';
-                    sw_int_step_q <= '0';
-                    hwint_prev_q  <= '0';
-                    intr_pending_q <= '0';
-                    hw_state_q    <= HW_IDLE;
+            elsif global_en = '1' then
 
-                else
-
-                    -- edge detector inside global_en: a HWINT edge that arrives
+                -- edge detector inside global_en: a HWINT edge that arrives
                     -- while the machine is halted is genuinely ignored, matching
                     -- the gating of intr_pending_q.
                     hwint_prev_q <= hwint_in;
@@ -387,8 +388,7 @@ begin
                             hw_state_q <= HW_IDLE;
                     end case;
 
-                end if;
-            end if;
+            end if;   -- rst / global_en
         end if;
     end process p_state;
 

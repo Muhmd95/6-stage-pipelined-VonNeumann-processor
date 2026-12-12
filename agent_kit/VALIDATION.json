@@ -1,0 +1,41 @@
+{
+  "checks": [
+    "JSON parse",
+    "Markdown link targets",
+    "5 roles and routing index",
+    "7 skill frontmatter files",
+    "10 bound units",
+    "WORKPLAN owner assignment",
+    "active-high project reset"
+  ],
+  "source_commit": "c2e72a88d9d4457acfc3aa3c9a9b463afd30fb54",
+  "hdl_tools_run": false,
+  "files": [
+    ".gitignore",
+    "AGENTS.md",
+    "README.md",
+    "UNIT_INDEX.md",
+    "agents/SKILLS.md",
+    "agents/architect.md",
+    "agents/implementer.md",
+    "agents/judge.md",
+    "agents/optimizer.md",
+    "agents/tester.md",
+    "project-config/DECISIONS.md",
+    "project-config/PROJECT_CONFIG.md",
+    "project-config/naming.md",
+    "project-config/project.json",
+    "project-config/tool_paths.local.json",
+    "skills/architecture-docs/SKILL.md",
+    "skills/architecture-docs/references/change-record-template.md",
+    "skills/assembler/SKILL.md",
+    "skills/assembler/references/encoding-checklist.md",
+    "skills/processor-contracts/SKILL.md",
+    "skills/processor-contracts/references/unit-contract-template.md",
+    "skills/processor-integration/SKILL.md",
+    "skills/processor-integration/references/integration-checklist.md",
+    "skills/quartus-build/SKILL.md",
+    "skills/vhdl-rtl/SKILL.md",
+    "skills/vhdl-verify/SKILL.md"
+  ]
+}

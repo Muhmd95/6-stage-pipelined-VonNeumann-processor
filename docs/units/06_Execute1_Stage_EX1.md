@@ -31,20 +31,22 @@ Use a 33-bit unsigned intermediate (`sum_33`, `diff_33`, `inc_33`) so carry/borr
 | `alu_op[3:0]` | Constant | `result[31:0]` | `c_out` |
 |---|---|---|---|
 | `"0000"` | `ALU_ADD` | `('0' & unsigned(a)) + ('0' & unsigned(b))` → bits `31:0` | bit `32` |
-| `"0001"` | `ALU_SUB` | `('0' & unsigned(a)) - ('0' & unsigned(b))` → bits `31:0` | bit `32` *(borrow: `'1'` when `unsigned(a) < unsigned(b)`, or standard unsigned carry `not borrow` — confirm convention with TA testbench; note `('0'&a) - ('0'&b)` bit 32 = `'1'` on borrow)* |
+| `"0001"` | `ALU_SUB` | `('0' & unsigned(a)) - ('0' & unsigned(b))` → bits `31:0` | bit `32` — **frozen as `C = borrow`**: `'1'` iff `unsigned(a) < unsigned(b)` |
 | `"0010"` | `ALU_AND` | `a and b` | `'0'` *(ignored: `ccr_en="10"`)* |
 | `"0011"` | `ALU_NOT` | `not a` | `'0'` *(ignored: `ccr_en="10"`)* |
 | `"0100"` | `ALU_INC` | `('0' & unsigned(a)) + 1` → bits `31:0` | bit `32` |
 | **`"0101"`** | **`ALU_PASS_B`** | **`b`** | `'0'` *(ignored: `ccr_en="00"`)* |
-| `"0110"` | `ALU_SHL` | `std_logic_vector(shift_left(unsigned(a), shamt))` (`shamt = to_integer(unsigned(b(4 downto 0)))`) | `'0'` if `shamt = 0`, else `a(32 - shamt)` *(last bit shifted out!)* |
+| `"0110"` | `ALU_SHL` | `std_logic_vector(shift_left(unsigned(a), shamt))` (`shamt = to_integer(unsigned(b(4 downto 0)))`) | `wide(32)` where `wide := shift_left(unsigned('0' & a), shamt)` — equals `a(32-shamt)`, and is `'0'` when `shamt = 0` with **no out-of-range index** |
 | `"0111"` | `ALU_SHR` | `std_logic_vector(shift_right(unsigned(a), shamt))` (logical zero-fill) | `'0'` *(ignored: `ccr_en="10"`)* |
 | **`"1001"`** | **`ALU_SETC`** | `(others => '0')` | **`'1'`** *(loaded by `ccr_en="01"`)* |
 | **`"1101"`** | **`ALU_PASS_A`** | **`a`** | `'0'` *(ignored: `ccr_en="00"`)* |
 | others | default | `(others => '0')` | `'0'` |
 
-- **`z_out <= '1' when result = x"00000000" else '0';`**
+- **`z_out <= '1' when result = x"00000000" else '0';`** — inside a `process` this must be written as `if result = x"00000000" then z_out <= '1'; else z_out <= '0'; end if;` because a conditional *signal assignment* is not a sequential statement before VHDL-2008 (Quartus 16.1 / `vcom -93` rejects it).
 - **`n_out <= result(31);`**
-- *Resource note:* `ALU_ADD`, `ALU_SUB`, and `ALU_INC` can share one 33-bit add/sub core in Quartus to save ~16 ALMs.
+- *VHDL-93 rule:* a comparison such as `(a and (x = y))` mixes `std_logic` with `boolean` and does not compile. Use the local `b2s()` helper (see Unit 04) wherever a comparison feeds a `std_logic` expression.
+- *Resource note:* `ALU_ADD`, `ALU_SUB`, and `ALU_INC` can share one 33-bit add/sub core in Quartus to save ~16 ALMs. **Not measured.**
+- *Flag meaning after `CMP a,b` with `C = borrow`:* `Z` ⇒ equal, `N` ⇒ signed `a < b`, `C` ⇒ unsigned `a < b`. `JC` therefore means unsigned-less-than. Agent 4's branch tests must match this.
 
 ---
 
@@ -105,8 +107,12 @@ end if;
 
 ### Generic & Control Ports
 
-- Generic: `DYNAMIC_PREDICT : boolean := false`
+- Generic: `WIDTH : integer := 133`  *(no `DYNAMIC_PREDICT` data path is instantiated until the optional predictor is approved; a `pred_taken` bit would make it 134)*
 - Controls: `clk`, `rst`, `global_en`, `flush_e2` (from `hdu`, clears `v` and side-effect controls on EX2 redirect/mispredict). Never stalls!
+- Data: `d_in : in std_logic_vector(WIDTH-1 downto 0)`, `q : out std_logic_vector(WIDTH-1 downto 0)`.
+  The register is a **flat word** so that `processor_top.vhd` wires slices, not 30 named signals.
+
+Both `rst` and `flush_e2` assign `q <= (others => '0')`, which clears `v` **and** every side-effect control in one statement.
 
 ### Exact Field Map (Total = 133 FFs static / 134 FFs dynamic)
 
@@ -122,6 +128,30 @@ end if;
 | **Rdst** | **`rdst[2:0]`** | 3 | **Output of SWAP destination mux** (`rdst_eff`) |
 | **Valid** | `v` | 1 | `id_ex1_reg.v_out` (cleared to `'0'` on `rst` or `flush_e2`) |
 | **Predictor** | `pred_taken` *(only if `DYNAMIC_PREDICT`)* | 0 / 1 | `id_ex1_reg.pred_taken_out` |
+
+### Frozen bit positions (`q(132 downto 0)`)
+
+| Bits | Field | Bits | Bits | Field | Bits |
+|---|---|---|---:|---|---:|
+| 132 | `v` | 1 | 18 | `is_hlt` | 1 |
+| 131:130 | `int_op` | 2 | 17:16 | `jump_sel` | 2 |
+| 129:127 | `rdst` | 3 | 15 | `br_c` | 1 |
+| 126:95 | `alu_out` | 32 | 14:13 | `mem_addr_sel` | 2 |
+| 94:63 | `r2_fwd` | 32 | 12:11 | `mem_data_sel` | 2 |
+| 62:31 | `r1_fwd` | 32 | 10 | `st_op` | 1 |
+| 30:19 | `pc` | 12 | 9 | `push_call_int` | 1 |
+| | | | 8 | `is_call` | 1 |
+| | | | 7 | `is_ret` | 1 |
+| | | | 6 | `is_rti` | 1 |
+| | | | 5 | `mem_read` | 1 |
+| | | | 4 | `mem_write` | 1 |
+| | | | 3 | `out_en` | 1 |
+| | | | 2 | `load_pc_mem` | 1 |
+| | | | 1 | `mem_to_reg` | 1 |
+| | | | 0 | `reg_write` = **`regwrite_eff`** | 1 |
+
+Bit 0 must be `regwrite_eff`, never raw `id_ex1_reg_write`: that single choice stops
+R0 from being written and stops R0 producers from forwarding, with no other file involved.
 
 ---
 
@@ -153,7 +183,19 @@ rdst_eff <= id_ex1_rsrc2 when swap_sel = '1' else id_ex1_rdst;
 -- Normal ops (is_swap=0): swap_sel='0' -> id_ex1_rdst
 -- SWAP Phase 0 (swap_phase=0): swap_sel='0' -> id_ex1_rdst (= Ra)
 -- SWAP Phase 1 (swap_phase=1): swap_sel='1' -> id_ex1_rsrc2 (= Rb)
+
+-- 5. R0 gate (the ONLY place R0 is enforced):
+regwrite_eff <= id_ex1_reg_write and to_sl(rdst_eff /= "000");
+-- Latches regwrite_eff (not id_ex1_reg_write) into EX1/EX2.Reg_write.
+-- SWAP R0,R7 still performs both phases; both writes are simply dropped,
+-- so R0 stays 0 and R7 receives old R0 = 0.
 ```
+
+**Handoff warning.** If these muxes are built differently in `processor_top.vhd` — raw
+`id_ex1_r1`/`r2` latched into `EX1/EX2` instead of `r1_fwd`/`r2_fwd`, or raw
+`id_ex1_reg_write` latched instead of `regwrite_eff` — **every Agent 3 focused testbench
+still passes** and the CPU silently stores stale operands and dirties R0. This block is
+the contract, not a suggestion.
 
 ---
 
@@ -162,3 +204,24 @@ rdst_eff <= id_ex1_rsrc2 when swap_sel = '1' else id_ex1_rdst;
 1. `tb_alu.vhd`: test all 10 valid `Alu_Op[3:0]` codes, overflow/carry on `ADD`/`INC`/`SUB`, `SHL` carry for `shamt = 0, 1, 31`, `SHR` logical zero-fill, `PASS_B (0101)` vs `PASS_A (1101)`, and `SETC (1001)` (`c_out = '1'`).
 2. `ccr`: verify `flush_e1 = '1'` blocks flag writes of a killed younger EX1 ALU instruction; verify `RTI` restores `{Z,N,C}` from `q[31:29]` overriding EX1/EX2; verify dynamic-mode same-bit conflict (EX1 write beats EX2 clear).
 3. Verify `r1_fwd` and `r2_fwd` (NOT raw `id_ex1_r1`/`r2`) are latched into `EX1/EX2` so `ADD R1; STD R1, 0(R2)` stores the new `R1`.
+
+### Observed results
+
+Recorded 2026-12-12 with GHDL 6.1.0, `--std=93`, transcript in
+`sim/tb_agent3/logs/agent3_ghdl_2026-12-12.log`:
+
+| Suite | Result |
+|---|---|
+| `tb_alu` | **PASS (88 checks)** |
+| `tb_ccr` | **PASS (33 checks)** |
+| `tb_forwarding_unit` | **PASS (17 checks)** |
+| `tb_ex1_ex2_reg` | **PASS (139 checks)** — one-hot walk over all 133 bit positions |
+| `tb_hazard_detection_unit` | **PASS (61 checks)** |
+
+Two mutation checks confirm the suites are not vacuous:
+
+* forcing `bubble_e1` back to the `*_in_pipe` terms ⇒ `MISMATCH P1 HLT in ID/EX1 must NOT bubble expected '0' got '1'`
+* forcing the R0 load-use qualifier to `'1'` ⇒ `MISMATCH load into R0 does not stall expected '1' got '0'`
+
+**These are simulation results only.** No Quartus synthesis, no M10K inference and no
+timing closure has been run for any file in this unit; all area figures remain estimates.

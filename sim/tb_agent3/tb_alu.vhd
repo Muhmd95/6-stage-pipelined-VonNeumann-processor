@@ -1,0 +1,111 @@
+--=============================================================================
+-- File   : sim/tb_agent3/tb_alu.vhd
+-- Owner  : Agent 3.  Covers docs/units/06_Execute1_Stage_EX1.md (V1).
+--
+-- Combinational testbench: every used operation code, plus the carry edges
+-- (ADD carry-out, SUB borrow at a<b / a=b / a>b, SHL carry at shamt 0/1/31).
+--=============================================================================
+
+library ieee;
+use ieee.std_logic_1164.all;
+use work.tb_pkg.all;
+
+entity tb_alu is
+end entity tb_alu;
+
+architecture sim of tb_alu is
+
+    constant ALU_ADD    : std_logic_vector(3 downto 0) := "0000";
+    constant ALU_SUB    : std_logic_vector(3 downto 0) := "0001";
+    constant ALU_AND    : std_logic_vector(3 downto 0) := "0010";
+    constant ALU_NOT    : std_logic_vector(3 downto 0) := "0011";
+    constant ALU_INC    : std_logic_vector(3 downto 0) := "0100";
+    constant ALU_PASS_B : std_logic_vector(3 downto 0) := "0101";
+    constant ALU_SHL    : std_logic_vector(3 downto 0) := "0110";
+    constant ALU_SHR    : std_logic_vector(3 downto 0) := "0111";
+    constant ALU_SETC   : std_logic_vector(3 downto 0) := "1001";
+    constant ALU_PASS_A : std_logic_vector(3 downto 0) := "1101";
+
+    signal a      : std_logic_vector(31 downto 0) := (others => '0');
+    signal b      : std_logic_vector(31 downto 0) := (others => '0');
+    signal alu_op : std_logic_vector(3 downto 0)  := (others => '0');
+    signal result : std_logic_vector(31 downto 0);
+    signal z_out  : std_logic;
+    signal n_out  : std_logic;
+    signal c_out  : std_logic;
+
+begin
+
+    dut : entity work.alu
+        port map (
+            alu_op => alu_op,
+            a      => a,
+            b      => b,
+            result => result,
+            z_out  => z_out,
+            n_out  => n_out,
+            c_out  => c_out
+        );
+
+    stim : process
+        procedure apply (constant aa, bb   : in std_logic_vector(31 downto 0);
+                         constant op       : in std_logic_vector(3 downto 0);
+                         constant er       : in std_logic_vector(31 downto 0);
+                         constant ez, en, ec : in std_logic;
+                         constant nm       : in string) is
+        begin
+            a      <= aa;
+            b      <= bb;
+            alu_op <= op;
+            wait for 1 ns;
+            check_slv(result, er, nm & " result");
+            check_sl(z_out, ez, nm & " Z");
+            check_sl(n_out, en, nm & " N");
+            check_sl(c_out, ec, nm & " C");
+        end procedure apply;
+    begin
+        -- ADD -----------------------------------------------------------------
+        apply(x"00000001", x"FFFFFFFF", ALU_ADD, x"00000000", '1', '0', '1', "ADD 1+(-1)");
+        apply(x"7FFFFFFF", x"00000001", ALU_ADD, x"80000000", '0', '1', '0', "ADD 7FFFFFFF+1");
+        apply(x"00000000", x"00000000", ALU_ADD, x"00000000", '1', '0', '0', "ADD 0+0");
+        apply(x"12345678", x"11111111", ALU_ADD, x"23456789", '0', '0', '0', "ADD plain");
+
+        -- SUB (C = borrow: '1' iff a < b unsigned) ----------------------------
+        apply(x"00000005", x"00000003", ALU_SUB, x"00000002", '0', '0', '0', "SUB a>b");
+        apply(x"00000003", x"00000005", ALU_SUB, x"FFFFFFFE", '0', '1', '1', "SUB a<b");
+        apply(x"00000005", x"00000005", ALU_SUB, x"00000000", '1', '0', '0', "SUB a=b");
+        apply(x"00000000", x"00000001", ALU_SUB, x"FFFFFFFF", '0', '1', '1', "SUB 0-1");
+
+        -- Logic ---------------------------------------------------------------
+        apply(x"F0F0F0F0", x"FF00FF00", ALU_AND, x"F000F000", '0', '1', '0', "AND");
+        apply(x"0F0F0F0F", x"00000000", ALU_NOT, x"F0F0F0F0", '0', '1', '0', "NOT");
+
+        -- INC -----------------------------------------------------------------
+        apply(x"FFFFFFFF", x"00000000", ALU_INC, x"00000000", '1', '0', '1', "INC FFFFFFFF");
+        apply(x"00000001", x"00000000", ALU_INC, x"00000002", '0', '0', '0', "INC 1");
+
+        -- Pass-through --------------------------------------------------------
+        apply(x"11111111", x"22222222", ALU_PASS_A, x"11111111", '0', '0', '0', "PASS_A");
+        apply(x"11111111", x"22222222", ALU_PASS_B, x"22222222", '0', '0', '0', "PASS_B");
+        apply(x"11111111", x"00000000", ALU_PASS_B, x"00000000", '1', '0', '0', "PASS_B of zero");
+
+        -- SHL: carry is the last bit shifted out = a(32-shamt) ----------------
+        apply(x"80000001", x"00000001", ALU_SHL, x"00000002", '0', '0', '1', "SHL by 1");
+        apply(x"80000001", x"00000000", ALU_SHL, x"80000001", '0', '1', '0', "SHL by 0");
+        apply(x"FFFFFFFE", x"0000001F", ALU_SHL, x"00000000", '1', '0', '1', "SHL by 31");
+
+        -- SHR: logical, carry never latched because ccr_en = "10" -------------
+        apply(x"80000000", x"0000001F", ALU_SHR, x"00000001", '0', '0', '0', "SHR by 31");
+        apply(x"FFFFFFFF", x"00000004", ALU_SHR, x"0FFFFFFF", '0', '0', '0', "SHR by 4");
+
+        -- SETC ----------------------------------------------------------------
+        apply(x"12345678", x"87654321", ALU_SETC, x"00000000", '1', '0', '1', "SETC");
+
+        -- Unused code must still be defined (no latch) ------------------------
+        apply(x"FFFFFFFF", x"FFFFFFFF", "1000", x"00000000", '1', '0', '0', "unused op");
+
+        end_suite("tb_alu");
+        wait;
+    end process stim;
+
+end architecture sim;

@@ -39,6 +39,9 @@
 
 ```vhdl
 -- NOTE: R0 is a normal GP register, so DO NOT exclude Rdst = "000"!
+-- A producer aimed at R0 forwards exactly like any other producer; there is
+-- no R0 gate anywhere in the EX1 path (see section 3, rule 1).
+--
 -- Tap 1 (EX1/EX2): disabled for loads (MemtoReg=1) AND disabled during SWAP Phase 1 (swap_fwd_inhibit=1)!
 can_fwd_ex2 <= ex1_ex2_v and ex1_ex2_reg_write and (not ex1_ex2_mem_to_reg) and (not swap_fwd_inhibit);
 
@@ -62,10 +65,23 @@ can_fwd_wb  <= mem_wb_v  and mem_wb_reg_write;
 
 ## 3. Critical Rules & Verification Checklist
 
-1. **No `R0` suppression:** Forwarding **must** work when `Rdst = "000"` (`R0`), because `R0` is a real read/write register.
+1. **No `R0` suppression:** Forwarding must work when `Rdst = "000"` (`R0`), because `R0` is a real read/write general-purpose register (Unit 03: "`R0` is **NOT** hardwired zero"; master plan §1). There is no `regwrite_eff` gate anywhere — `MOV`/`LDM`/`IADD`/`SWAP` chains through R0 forward and stall exactly like chains through R1–R7. (A zero-R0 gate was briefly implemented and reverted 2026-12-12 at the user's decision; see `decisions.md` C1.)
 2. **Post-mux WB tap:** `FWD_MEM_WB` must wire to `writeback_mux.wb_data` (NOT `mem_wb_reg.alu_out`), so `LDD` and `POP` forward loaded RAM data cleanly to EX1.
 3. **Store & Stack forwarding:** Forwarded `r1_fwd` and `r2_fwd` (outputs of the EX1 forwarding muxes, *before* `ALUSrcB`) are latched into `EX1/EX2`, so `STD` base (`r1_fwd`), `STD` store data (`r2_fwd`), `PUSH` data (`r2_fwd`), and `OUT` (`PASS_B` of `r2_fwd`) all get full 3-tap forwarding with **no memory-to-memory path** needed.
 4. **SWAP back-to-back writer tests:**
    - `ADD R1, R3, R4; ADD R2, R5, R6; SWAP R1, R2`: Phase 0 forwards `ADD R2` from `EX1/EX2`; Phase 1 asserts `swap_fwd_inhibit=1` (skipping Phase 0 in `EX1/EX2`) and forwards `ADD R1` from `MEM/WB`!
    - `ADD R1, R3, R4; SWAP R1, R2`: Phase 1 skips `EX1/EX2` and forwards `ADD R1` from `EX2/MEM`!
    - `SWAP R1, R1`: Phase 1 skips `EX1/EX2` and writes `old R1` back to `R1`.
+
+---
+
+## 4. Observed results
+
+Recorded 2026-12-12 with GHDL 6.1.0, `--std=93`, transcript in
+`sim/tb_agent3/logs/agent3_ghdl_2026-12-12.log`: `tb_forwarding_unit`
+**PASS (17 checks)**, covering all three taps for A and B, nearest-producer
+priority, load suppression of taps 1 and 2, tap 3 carrying load data,
+`swap_fwd_inhibit` blocking tap 1 only, and the `rdst="000"` must-forward check
+that proves no R0 guard lives in this file.
+
+Simulation only — no Quartus synthesis or timing result exists for this file.

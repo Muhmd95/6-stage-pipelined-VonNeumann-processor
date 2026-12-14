@@ -60,18 +60,16 @@ architecture rtl of ccr is
 
 begin
 
-    p_ccr : process (clk)
+    p_ccr : process (clk, rst)
     begin
-        if rising_edge(clk) then
-            -- rst is checked BEFORE global_en on purpose: HLT drops global_en,
-            -- so gating the reset with the enable would leave the flags of the
-            -- halted program live across a reset (see Unit 06 "Reset ordering").
-            if rst = '1' then
-                z_q <= '0';
-                n_q <= '0';
-                c_q <= '0';
+        -- Asynchronous active-high rst (wakes HLT immediately regardless of global_en).
+        if rst = '1' then
+            z_q <= '0';
+            n_q <= '0';
+            c_q <= '0';
 
-            elsif global_en = '1' then
+        elsif rising_edge(clk) then
+            if global_en = '1' then
 
                 if rti_valid = '1' then
                     z_q <= rti_flags(2);

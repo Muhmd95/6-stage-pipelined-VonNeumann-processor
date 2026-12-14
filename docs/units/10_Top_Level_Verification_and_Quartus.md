@@ -50,7 +50,7 @@
 | **EX1** | *EX1 glue muxes* | `r1_fwd`, `r2_fwd` (4:1 fwd muxes), `alu_in_b` (`ALUSrcB`), `ex1_result` (`IN_Port` mux), `rdst_eff` (`swap_phase & is_swap` mux) |
 | **EX1** | `alu` | `r1_fwd`, `alu_in_b`, `id_ex1_alu_op` → `alu_result`, `alu_z`, `alu_n`, `alu_c` |
 | **EX1** | `ccr` | `ex1_valid = id_ex1_v & ~flush_e1`, `ccr_en`, `alu_z/n/c`, `ex2_clr_z/n/c`, `rti_valid`, `ram_q(31:29)` → `ccr_z`, `ccr_n`, `ccr_c` |
-| **EX1** | `ex1_ex2_reg` | Flat 133-bit vector (`d_in`/`q`, `WIDTH => 133`): packed/unpacked in `processor_top.vhd` using `config_pkg` `E12_*` slice constants (controls, `id_ex1_pc`, **`r1_fwd`**, **`r2_fwd`**, `ex1_result`, `int_op`, **`rdst_eff`**, `v`; optional `pred_taken` at bit 133) |
+| **EX1** | `ex1_ex2_reg` | Explicit named `_in`/`_out` ports (`DYNAMIC_PREDICT` generic; consistent with all five pipeline registers): controls, `id_ex1_pc`, **`r1_fwd`**, **`r2_fwd`**, `ex1_result`, `int_op`, **`rdst_eff`**, `v`, optional `pred_taken` |
 | **EX2** | `target_adder` | `ex1_ex2_r1_fwd`, `ex1_ex2_alu_out`, `ex1_ex2_br_c` → `e2_add_full`, `e2_add_addr` |
 | **EX2** | `branch_unit` | `ex1_ex2_v`, `br_c`, `jump_sel`, `ccr_z/n/c`, `pred_taken`, `pc`, `int_op`, `e2_add_addr` → `branch_taken`, `update_en`, `mispredict`, `ex2_target`, `pc_add`, `ex2_clr_z/n/c` |
 | **EX2** | `stack_pointer` | `ex1_ex2_v`, `st_op`, `push_call_int` → `sp_out`, `sp_mem_addr` |
@@ -86,7 +86,7 @@ Show **ONLY** the main signals cleanly in `processor_top.do`:
 | Testbench | Owner (Reviewers) | Focused Boundary Checks |
 |---|---|---|
 | `sim/tb/tb_if_id.vhd` | Member 2 (1, 3) | `pc_reg` + `pc_mux` + `m10k_wrapper` + `if_id_reg` + `hdu`: `M[0]` boot (`BOOT_RUN="00"`), sequential fetch, Word-2 capture, EX2/IF port collision, `HW_DRAIN` preserving outstanding Word 2 |
-| `sim/tb/tb_id_ex1_ex2.vhd` | Member 3 (1, 4) | `control_unit` + `register_file` + `forwarding_unit` + `alu` + `ccr` + flat `ex1_ex2_reg`: actual forwarded data values (incl. `R0`), `SWAP` after `ADD`/`POP`, forwarded store data, flushed EX1 flag kill |
+| `sim/tb/tb_id_ex1_ex2.vhd` | Member 3 (1, 4) | `control_unit` + `register_file` + `forwarding_unit` + `alu` + `ccr` + named-port `ex1_ex2_reg`: actual forwarded data values (incl. `R0`), `SWAP` after `ADD`/`POP`, forwarded store data, flushed EX1 flag kill |
 | `sim/tb/tb_ex2_mem_wb.vhd` | Member 4 (2) | `target_adder` + `branch_unit` + `stack_pointer` + `ex2_mem_reg` + `memory_stage` + `mem_wb_reg` + `writeback_mux`: SP pre/post, back-to-back RAM ops, `CALL` push+redirect, `RET`/`RTI`, `HLT` drain + reset wake |
 
 ### Whole-CPU Program Suite (`sim/tb/tb_processor_top.vhd`)

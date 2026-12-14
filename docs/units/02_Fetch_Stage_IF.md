@@ -28,11 +28,12 @@
 ### Sequential Equations (`rising_edge(clk)`)
 
 ```vhdl
--- Uniform reset policy: synchronous active-high rst checked BEFORE global_en (so rst wakes HLT).
--- On rising_edge(clk):
+-- Uniform reset policy: asynchronous active-high rst (immediately wakes HLT).
+-- process(clk, rst):
 --   if rst = '1' then
 --       boot_st <= BOOT_ADDR; pc_out <= (others => '0'); fetch_granted <= '0';
---   elsif global_en = '1' then
+--   elsif rising_edge(clk) then
+--       if global_en = '1' then
 pc_out        <= next_pc;
 fetch_granted <= '1' when (boot_st /= BOOT_ADDR) and (data_req = '0') else '0';
 
@@ -119,9 +120,9 @@ end case;
 ### Register Bit Budget & Update Priority
 
 - **Total bits:** `32 (Instruction) + 12 (PC) + 1 (V) = 45 FFs`.
-- **Priority at `rising_edge(clk)` (uniform reset: `rst` checked BEFORE `global_en`):**
-  1. **`rst = '1'`:** `v_out <= '0'`, `instr_out <= (others => '0')`, `pc_out <= (others => '0')`.
-  2. **Else when `global_en = '1'`:**
+- **Priority (`process(clk, rst)`, asynchronous active-high `rst`):**
+  1. **`rst = '1'` (async):** immediately clears `v_out <= '0'`, `instr_out <= (others => '0')`, `pc_out <= (others => '0')` (regardless of `global_en`).
+  2. **Else on `rising_edge(clk)` when `global_en = '1'`:**
      - **`flush_id = '1'`:** `v_out <= '0'`, `instr_out <= (others => '0')`.
      - **`if_id_en = '1'` and `if_take_valid = '0'`:** inject bubble (`v_out <= '0'`, `instr_out <= (others => '0')`) — covers boot cycles, structural conflict (`fetch_granted = 0`), HW drain (`hw_draining` blocks **new Word-1 admission only**), and Word-2 consumption (`id_consume_word2 = IF_ID.V AND id_w`).
      - **`if_id_en = '1'` and `if_take_valid = '1'`:** latch `instr_out <= instr_in`, `pc_out <= pc_in`, `v_out <= '1'`.

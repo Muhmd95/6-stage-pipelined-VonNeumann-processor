@@ -49,8 +49,8 @@ Legend: files/folders without a marker exist in the working tree.
 │  │  └─ forwarding_unit.vhd        # Person 3 — implemented (3 taps, no R0 suppression)
 │  ├─ execute1/                     # EX1 (Person 3 — implemented)
 │  │  ├─ alu.vhd                    # 4-bit Alu_Op; ADD/SUB/AND/NOT/INC/PASS_A/PASS_B/SHL/SHR/SETC; SUB/CMP carry = borrow
-│  │  ├─ ccr.vhd                    # exactly {Z,N,C}; rst before global_en; RTI restore; EX2 flag-clear policy
-│  │  └─ ex1_ex2_reg.vhd            # 133-bit flat EX1/EX2 register (WIDTH generic; dynamic pred_taken would append at bit 133)
+│  │  ├─ ccr.vhd                    # exactly {Z,N,C}; async active-high rst; RTI restore; EX2 flag-clear policy
+│  │  └─ ex1_ex2_reg.vhd            # 133-bit EX1/EX2 register with explicit named ports (DYNAMIC_PREDICT generic)
 │  ├─ execute2/                     # EX2 (planned, Person 4)
 │  │  ├─ target_adder.vhd           # (planned)
 │  │  ├─ branch_unit.vhd            # (planned)
@@ -106,7 +106,7 @@ Legend: files/folders without a marker exist in the working tree.
   hazard + forwarding + EX1; Person 4 = EX2 + top-level wiring + whole-CPU
   tests. No two owners edit one file concurrently.
 - Design authority: `docs/plans/Master_Processor_Architecture.md` is the **Single Source of Truth** (mirrored in `AGENTS.md` and `agent_kit/project-config/DECISIONS.md`); `docs/units/` defines per-owner contracts; `docs/Architecture_Project_F26.pdf` is the course contract. Older material outside this repo (e.g. `ARCH_project/` on the Desktop) is background only and is not copied in without an explicit user-approved file list.
-- Current agreed behavior highlights: static prediction first (dynamic is deferred/optional); falling-edge Register File write with `R0`–`R7` all normal GP registers (no zero gate anywhere — see `agent_kit/project-config/DECISIONS.md`); 4-bit `Alu_Op[3:0]`; `SUB`/`CMP` carry is borrow; **synchronous active-high `rst`** tested before `global_en` across all RTL; **no nested interrupts**; `BOOT_RUN = "00"`.
+- Current agreed behavior highlights: static prediction first (dynamic is deferred/optional); falling-edge Register File write with `R0`–`R7` all normal GP registers (no zero gate anywhere — see `agent_kit/project-config/DECISIONS.md`); 4-bit `Alu_Op[3:0]`; `SUB`/`CMP` carry is borrow; **asynchronous active-high `rst`** across all clocked CPU state (never on M10K RAM array); **uniform named ports** on all five pipeline registers; **no nested interrupts**; `BOOT_RUN = "00"`.
 - Quartus project files, SDC and pin assignments belong in `quartus/` when
   created. Generated artifacts (`build/`, `quartus/output_files/`, GHDL
   `work/`/`*.cf`) are never hand-edited or committed as source.

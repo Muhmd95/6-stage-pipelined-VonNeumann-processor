@@ -24,7 +24,7 @@
 - **Clocking & reset contract:**
   - **All pipeline registers, PC, SP, CCR, OUT_Reg, HDU/FSM state, and the M10K RAM** use **`rising_edge(clk)`** (one ungated clock; `Global_EN` is a register/RAM enable controlled by `HLT`, never a clock gate).
   - **Register File only:** half-cycle split — writes on **`falling_edge(clk)`** (first half of cycle) and reads combinationally (second half before `ID/EX1` rising edge), resolving same-cycle WB-write / ID-read with zero extra ALMs.
-  - **Reset policy (uniform across all RTL):** **synchronous active-high `rst`**, checked **before `global_en`** in every clocked CPU process so reset always wakes a halted (`HLT`) processor. CPU reset never clears RAM contents.
+  - **Reset policy (uniform across all RTL):** **asynchronous active-high `rst`** (`if rst = '1' then ... elsif rising_edge(clk) then if global_en = '1' then ...`, and `falling_edge(clk)` for RF) across all clocked CPU state so reset always wakes a halted (`HLT`) processor immediately. M10K RAM array and `addr_reg` have **no reset** (RAM contents never cleared).
   - **Interrupt scope:** **No nested interrupts** are required.
 - **Memory & fetch timing (all-rising-edge bypass):**
   - **Data side:** EX2 combinational `ex2_m_address`, `ex2_m_data`, `MemRead`, and `MemWrite` bypass `EX2/MEM` directly into the RAM port; RAM read output `q` (`Read data`) feeds `MEM/WB` (and `Returned_PC`/`CCR`) directly with no output register.
@@ -189,13 +189,13 @@ No multi-kind RAM tag register is needed. Every `q` (`Read data`) appearing afte
 
 ### 5.2 Pipeline Registers & Exact Bit Widths
 
-All valid bits clear to `0` on `Rst` or flush; all pipeline registers are gated by `Global_EN`.
+All five pipeline registers (`IF/ID`, `ID/EX1`, `EX1/EX2`, `EX2/MEM`, `MEM/WB`) use **explicit named `_in`/`_out` ports** consistently (no flat `d_in`/`q` vectors). All valid bits and controls clear to `0` on asynchronous `rst` or flush; clocked updates are gated by `Global_EN`.
 
 | Register | Fields (bits) | Width (static) |
 |---|---|---:|
 | **IF/ID** | `Instruction` (32), `PC` (12), `V` (1) | **45** |
 | **ID/EX1** | WB (2), MEM (6), EX2 (10), EX1 (10: `Alu_Op[3:0]`, `CCR_en[1:0]`, `IN_en`, `ALUSrcB_Sel`, `swap_phase`, `is_swap`), `is_HLT` (1), `PC` (12), `R1` (32), `R2` (32), `Imm` (32), `Rsrc1` (3), `Rsrc2` (3), `Rdst` (3), `INT_op` (2), `V` (1) *(+1 `pred_taken` if dynamic)* | **149** |
-| **EX1/EX2** | Flat 133-bit word (`d_in`/`q`, slice constants in `config_pkg.vhd`): WB (2), MEM (6), EX2 (10), `is_HLT` (1), `PC` (12), `R1_fwd` (32), `R2_fwd` (32), `Alu_out` (32), `INT_op` (2), `Rdst` (3), `V` (1) *(+1 `pred_taken` at bit 133 if dynamic)* | **133** |
+| **EX1/EX2** | Named ports (`DYNAMIC_PREDICT` generic): WB (2), MEM (6), EX2 (10), `is_HLT` (1), `PC` (12), `R1_fwd` (32), `R2_fwd` (32), `Alu_out` (32), `INT_op` (2), `Rdst` (3), `V` (1) *(+1 `pred_taken` if dynamic)* | **133** |
 | **EX2/MEM** | WB (2), MEM response (5: `MemRead`, `OUT_en`, `LOAD_PC_MEM`, `RET`, `RTI`), `is_HLT` (1), `Alu_out` (32), `Rdst` (3), `V` (1) | **44** |
 | **MEM/WB** | WB (2), `is_HLT` (1), `Read_data` (32), `Alu_out` (32), `Rdst` (3), `V` (1) | **71** |
 
@@ -250,7 +250,7 @@ Switching between static and dynamic modes is controlled by a single top-level V
 - **When `DYNAMIC_PREDICT = true` (dynamic bonus build):**
   - Single global 2-bit saturating counter (`00` Strong NT, `01` Weak NT, `10` Weak T, `11` Strong T), trained in EX2 **only** on valid conditional branches (`Update_EN = EX1_EX2.V AND EX1_EX2.Br_c AND (Jump_sel /= "11")`).
   - No BTB/target cache: when a branch/jump (`JZ/JN/JC/JMP/CALL`) is in ID with `fetch_granted = 1` and `IF_ID_EN = 1`, Word 2 on `q` supplies `IF_BR_DST` directly.
-  - `pred_taken_id = counter_pred` for `JZ`/`JN`/`JC`, and `'1'` (unconditional) for `JMP`/`CALL` (without consulting or training the counter). Whenever `dyn_id_redirect = '1'`, ID redirects `next_pc <= IF_BR_DST` immediately; **`ID/EX1.pred_taken` latches `dyn_id_redirect`** (the *actually accepted* redirect, not raw predictor intent, so `JMP`/`CALL` cannot skip EX2 correction if ID redirect was suppressed).
+  - `pred_intent = counter_pred` for `JZ`/`JN`/`JC`, and `'1'` (unconditional) for `JMP`/`CALL` (without consulting or training the counter). `dyn_id_redirect` qualifies `pred_intent` with `id_valid AND fetch_granted AND if_id_en AND (NOT flush_id) AND (NOT hw_draining)`. Whenever `dyn_id_redirect = '1'`, ID redirects `next_pc <= IF_BR_DST` immediately, and **`pred_taken_id = dyn_id_redirect`** is what latches into `ID/EX1.pred_taken` (the *actually accepted* redirect, never raw predictor intent, so `JMP`/`CALL` cannot skip EX2 correction if ID redirect was suppressed).
   - In EX2, `JMP`/`CALL` evaluate `1 XOR 1 = 0` (no second flush; `CALL` still pushes `PC + 2` cleanly in EX2 while `M[target]` is only in ID), and conditional branches flush 3 slots only on true mispredictions.
 
 ### 6.6 PC/CCR Priority & Estimated Cycle Penalties (To Be Measured in Integrated Simulation)

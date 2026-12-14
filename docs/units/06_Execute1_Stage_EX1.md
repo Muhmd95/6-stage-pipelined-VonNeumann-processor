@@ -65,7 +65,7 @@ Use a 33-bit unsigned intermediate (`sum_33`, `diff_33`, `inc_33`) so carry/borr
 | `rti_flags` | in | `std_logic_vector(2 downto 0)` | — | `q(31 downto 29)` (`rti_flags(2)=Z, rti_flags(1)=N, rti_flags(0)=C`) |
 | `z_out`, `n_out`, `c_out` | out | `std_logic` | `'0'` | To `branch_unit`, EX2 interrupt packer, `processor_top` (`ccr_dbg = '0' & C & N & Z`) |
 
-### Per-Bit Priority Equations (`rising_edge(clk)`; `rst` checked before `global_en`)
+### Per-Bit Priority Equations (`process(clk, rst)`: asynchronous active-high `rst`, rising-edge `clk`)
 
 Priority order: **`1. Rst` > `2. Valid RTI restore` > `3. Valid EX1 ALU write` > `4. Valid EX2 taken branch clear` > `5. Hold`**:
 

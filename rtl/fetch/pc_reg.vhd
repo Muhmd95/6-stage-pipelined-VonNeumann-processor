@@ -1,7 +1,3 @@
--- Member 2, Unit 02: PC, registered fetch grant and boot sequencer.
--- Contract: docs/units/02_Fetch_Stage_IF.md, section 1; Master section 4.
--- next_pc drives both this register and the shared RAM arbiter. Only a
--- fetch_granted response associates pc_out with an instruction/cargo on q.
 library ieee;
 use ieee.std_logic_1164.all;
 use work.config_pkg.all;

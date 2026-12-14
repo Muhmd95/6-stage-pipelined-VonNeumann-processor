@@ -49,10 +49,11 @@
 | `int_inject_uop2` | out | `std_logic` | To `control_unit`, `id_ex1_reg` |
 | `int_inject_hw_uop1` | out | `std_logic` | To `id_ex1_reg` PC mux (`'1'` selects `pc_reg.pc_out`) |
 | `int_op_override` | out | `std_logic_vector(1 downto 0)` | To `control_unit` |
+| `hw_state_dbg` | out | `std_logic_vector(2 downto 0)` | Debug/TB visibility of `hw_state_q` (connect `open` in top if unused) |
 
 ---
 
-## 2. Internal State Flip-Flops (6 FFs Total)
+## 2. Internal State Flip-Flops (7 Logical FFs Total: 1 + 1 + 1 + 1 + 3)
 
 | Register | Width | Reset | Purpose |
 |---|---:|---|---|
@@ -62,11 +63,11 @@
 | `intr_pending_q` | 1 | `'0'` | Latched hardware interrupt request (cleared only after HW µop 2 completes MEM) |
 | `hw_state_q` | 3 (or 2+1) | `HW_IDLE` | 5-state HW interrupt FSM: `HW_IDLE(000)`, `HW_DRAIN(001)`, `HW_PUSH(010)`, `HW_LOAD(011)`, `HW_WAIT_MEM(100)` |
 
-**Reset ordering (defect found 2026-12-12):** in the clocked process `rst` is tested **before**
-`global_en`. `HLT` drops `global_en` and `rst` is the only wake path out of `HLT`, so a reset
-hidden behind `if global_en = '1'` would leave a half-finished SWAP phase and a stale interrupt
-FSM/`intr_pending_q` behind after reset. The same ordering is used in `ccr.vhd` and
-`ex1_ex2_reg.vhd` (Unit 06 §2). Pinned by scenario 10 below.
+**Reset policy (uniform asynchronous active-high `rst`):** `p_state : process (clk, rst)`
+checks `if rst = '1'` asynchronously before `elsif rising_edge(clk)` and `global_en`.
+`HLT` drops `global_en` and `rst` is the only wake path out of `HLT`, so asynchronous
+`rst` immediately clears all SWAP/interrupt state even while halted. The same async
+reset pattern is used across all clocked CPU state (`ccr.vhd`, `ex1_ex2_reg.vhd`, etc.).
 
 ---
 
@@ -150,7 +151,9 @@ swap_fwd_inhibit <= id_ex1_v and id_ex1_is_swap and id_ex1_swap_phase;
 ### 3.5 Software & Hardware Interrupt Micro-Op Injection
 
 ```vhdl
-sw_int_active      <= if_id_v and id_is_sw_int and (not hw_active) and (not hw_draining) and
+-- Not gated by hw_draining: an already-fetched/in-progress SW INT in IF/ID must finish
+-- both micro-ops even if HW_DRAIN enters, so uop1's stack push is never orphaned.
+sw_int_active      <= if_id_v and id_is_sw_int and (not hw_active) and
                       (not load_pc_in_pipe) and (not hlt_in_pipe) and (not ex2_mispredict);
 sw_int_hold        <= sw_int_active and (not sw_int_step_q);  -- holds IF/ID during SW µop 1
 

@@ -45,12 +45,12 @@
 | **ID** | `control_unit` | `if_id_v`, `opcode`, `funct`, `int_idx`, `swap_phase`, `int_inject_uop1/2`, `int_op_override` → all EX1/EX2/MEM/WB controls & HDU helpers |
 | **ID** | `register_file` | `Ra`, `Rb`, `wb_we`, `mem_wb_rdst`, `wb_data` → `r1_data`, `r2_data`, `r0_dbg..r7_dbg` *(writes on `falling_edge(clk)`)* |
 | **ID** | `id_ex1_reg` | Controls, `id_ex1_pc_in` (`pc_out` for HW µop1 else `if_id_pc`), `r1_data`, `r2_data`, `imm_in = ram_q`, `rsrc1/2/rdst`, `pred_taken_id`, `flush_e1`, `bubble_e1` |
-| **ID** | `hazard_detection_unit` | `boot_st`, `fetch_granted`, ID fields, `pipe_valids`, load/swap/load_pc/hlt status, `ex2_mispredict`, `load_pc_mem_valid`, `hwint_in` → all stalls/flushes/FSM controls |
+| **ID** | `hazard_detection_unit` | `boot_st` (`BOOT_RUN="00"`), `fetch_granted`, ID fields, `pipe_valids`, load/swap/load_pc/hlt status, `ex2_mispredict`, `load_pc_mem_valid`, `hwint_in` → all stalls/flushes/FSM controls (`hw_state_dbg => open` if unused) |
 | **ID** | `forwarding_unit` | `id_ex1_rsrc1/2`, `swap_fwd_inhibit`, `EX1/EX2`, `EX2/MEM`, `MEM/WB` valid/WE/MR/rdst → `fwd_a`, `fwd_b` |
 | **EX1** | *EX1 glue muxes* | `r1_fwd`, `r2_fwd` (4:1 fwd muxes), `alu_in_b` (`ALUSrcB`), `ex1_result` (`IN_Port` mux), `rdst_eff` (`swap_phase & is_swap` mux) |
 | **EX1** | `alu` | `r1_fwd`, `alu_in_b`, `id_ex1_alu_op` → `alu_result`, `alu_z`, `alu_n`, `alu_c` |
 | **EX1** | `ccr` | `ex1_valid = id_ex1_v & ~flush_e1`, `ccr_en`, `alu_z/n/c`, `ex2_clr_z/n/c`, `rti_valid`, `ram_q(31:29)` → `ccr_z`, `ccr_n`, `ccr_c` |
-| **EX1** | `ex1_ex2_reg` | Controls, `id_ex1_pc`, **`r1_fwd`**, **`r2_fwd`**, `ex1_result`, `int_op`, **`rdst_eff`**, `pred_taken`, `flush_e2` |
+| **EX1** | `ex1_ex2_reg` | Explicit named `_in`/`_out` ports (`DYNAMIC_PREDICT` generic; consistent with all five pipeline registers): controls, `id_ex1_pc`, **`r1_fwd`**, **`r2_fwd`**, `ex1_result`, `int_op`, **`rdst_eff`**, `v`, optional `pred_taken` |
 | **EX2** | `target_adder` | `ex1_ex2_r1_fwd`, `ex1_ex2_alu_out`, `ex1_ex2_br_c` → `e2_add_full`, `e2_add_addr` |
 | **EX2** | `branch_unit` | `ex1_ex2_v`, `br_c`, `jump_sel`, `ccr_z/n/c`, `pred_taken`, `pc`, `int_op`, `e2_add_addr` → `branch_taken`, `update_en`, `mispredict`, `ex2_target`, `pc_add`, `ex2_clr_z/n/c` |
 | **EX2** | `stack_pointer` | `ex1_ex2_v`, `st_op`, `push_call_int` → `sp_out`, `sp_mem_addr` |
@@ -60,7 +60,7 @@
 | **MEM** | `mem_wb_reg` | WB (2), `is_hlt`, `ram_q`, `ex2_mem_alu_out`, `ex2_mem_rdst`, `ex2_mem_v` (71 FFs) |
 | **WB** | `writeback_mux` | `mem_wb_v`, `reg_write`, `mem_to_reg`, `is_hlt`, `read_data`, `alu_out` → `wb_data`, `wb_we`, `global_en` |
 
-**Total static pipeline register FFs:** `45 (IF/ID) + 149 (ID/EX1) + 133 (EX1/EX2) + 44 (EX2/MEM) + 71 (MEM/WB) = 442 FFs` (+ ~352 FFs for RF/PC/SP/CCR/OUT/HDU ≈ **~794 total registers** before Quartus optimization — very competitive for ranking!).
+**Estimated static pipeline register FFs (unmeasured until Quartus fit):** `45 (IF/ID) + 149 (ID/EX1) + 133 (EX1/EX2) + 44 (EX2/MEM) + 71 (MEM/WB) = 442 FFs` (+ RF/PC/SP/CCR/OUT/HDU; report actual fitted totals from Quartus Flow Summary). **Architecture rule:** do **not** add RTL stage wrappers beyond `memory_stage.vhd` and `processor_top.vhd`.
 
 ---
 
@@ -81,17 +81,25 @@ Show **ONLY** the main signals cleanly in `processor_top.do`:
 3. `r0_dbg`, `r1_dbg`, `r2_dbg`, `r3_dbg`, `r4_dbg`, `r5_dbg`, `r6_dbg`, `r7_dbg` (hex)
 4. `in_port` (hex), `out_port` (hex)
 
-### Incremental Integration & Verification Suite (1-Week Build Order)
+### Incremental Boundary Integration Testbenches (Before Full `tb_processor_top.vhd`)
+
+| Testbench | Owner (Reviewers) | Focused Boundary Checks |
+|---|---|---|
+| `sim/tb/tb_if_id.vhd` | Member 2 (1, 3) | `pc_reg` + `pc_mux` + `m10k_wrapper` + `if_id_reg` + `hdu`: `M[0]` boot (`BOOT_RUN="00"`), sequential fetch, Word-2 capture, EX2/IF port collision, `HW_DRAIN` preserving outstanding Word 2 |
+| `sim/tb/tb_id_ex1_ex2.vhd` | Member 3 (1, 4) | `control_unit` + `register_file` + `forwarding_unit` + `alu` + `ccr` + named-port `ex1_ex2_reg`: actual forwarded data values (incl. `R0`), `SWAP` after `ADD`/`POP`, forwarded store data, flushed EX1 flag kill |
+| `sim/tb/tb_ex2_mem_wb.vhd` | Member 4 (2) | `target_adder` + `branch_unit` + `stack_pointer` + `ex2_mem_reg` + `memory_stage` + `mem_wb_reg` + `writeback_mux`: SP pre/post, back-to-back RAM ops, `CALL` push+redirect, `RET`/`RTI`, `HLT` drain + reset wake |
+
+### Whole-CPU Program Suite (`sim/tb/tb_processor_top.vhd`)
 
 | Stage | Test Program (`sim/programs/asm/`) | What It Proves |
 |---|---|---|
-| **1** | `01_boot_and_one_op.asm` | Reset `PC ← M[0]`, `NOP`, `SETC`, `NOT`, `INC`, `IN`, `OUT`, `HLT` (verify `R0` writes & `HLT` drains older ops) |
+| **1** | `01_boot_and_one_op.asm` | Reset `PC ← M[0]`, `NOP`, `SETC`, `NOT`, `INC`, `IN`, `OUT`, `HLT` (verify `R0` writes & `HLT` drains older ops + reset wakes `HLT`) |
 | **2** | `02_two_op_and_imm.asm` | `MOV`, `ADD`, `SUB`, `CMP`, `AND`, `LDM`, `IADD`, `SHL`, `SHR` (all 2-word captures & Z/N/C flags) |
 | **3** | `03_forwarding_and_mem.asm` | All 3 forwarding taps (incl. `R0`), `LDD`/`STD` (signed offsets, store-data forwarding), `PUSH`/`POP`, load-use stalls, store→load same address, EX2/IF structural collisions |
 | **4** | `04_branch_call_ret.asm` | `JZ`/`JN`/`JC` (taken clears tested flag; not-taken preserves flag), `JMP`, `CALL` (`PC+2`), `RET`, wrong-path side-effect suppression |
 | **5** | `05_swap_hazards.asm` | `SWAP R1,R2`, `ADD R1; ADD R2; SWAP R1,R2`, `POP R1; SWAP R1,R2`, `SWAP R1,R1`, `SWAP R0,R7` |
-| **6** | `06_interrupts_rti.asm` | `INT 0`, `INT 1`, `RTI` (restores PC & `{Z,N,C}`), nested interrupts, `HWINT_IN` during 2-word op / taken branch / `RET`, speculative `INT` flushed by branch, `HWINT_IN` ignored during `HLT` |
-| **7** | `07_dynamic_predictor.asm` | Run ALL 6 tests above + a loop test with **`DYNAMIC_PREDICT = false`** AND **`DYNAMIC_PREDICT = true`**; verify 0-flush steady-state loop and exact `PC+2` exit recovery |
+| **6** | `06_interrupts_rti.asm` | `INT 0`, `INT 1`, `RTI` (restores PC & `{Z,N,C}`), `HWINT_IN` during 2-word op / taken branch / `RET` / `SW INT` boundary (no nested interrupts), speculative `INT` flushed by branch, `HWINT_IN` ignored during `HLT` |
+| **7** | `07_dynamic_predictor.asm` | Optional bonus (after static passes): run all tests + loop test with **`DYNAMIC_PREDICT = false`** and **`DYNAMIC_PREDICT = true`** |
 
 ---
 

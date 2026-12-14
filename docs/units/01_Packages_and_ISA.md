@@ -31,9 +31,11 @@
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `BOOT_RUN` | `"00"` | Normal execution |
+| `BOOT_RUN` | `"00"` | Normal execution *(imported by `pc_reg`, `pc_mux`, `if_id_reg`, `memory_stage`, `hazard_detection_unit`)* |
 | `BOOT_ADDR` | `"01"` | Reset entry: forces `ram_addr = 0` so M10K samples `M[0]` |
 | `BOOT_WAIT_Q` | `"10"` | Captures `q[11:0]` (`M[0]`) into `next_pc` / `PC_reg` / `ram_addr` |
+
+*Pipeline register interface rule:* All five pipeline registers (`if_id_reg`, `id_ex1_reg`, `ex1_ex2_reg`, `ex2_mem_reg`, `mem_wb_reg`) use **explicit named `_in`/`_out` ports** (no flat `d_in`/`q` slice constants needed in `config_pkg.vhd`).
 
 ---
 
@@ -122,4 +124,6 @@
     - `IADD`, `LDD`, `STD`: sign-extend 16-bit (or accept full 32-bit) value into 32-bit Word 2.
     - `LDM`, `SHL`, `SHR`: zero-extend 16-bit hex constant (or accept full 32-bit) into 32-bit Word 2.
     - `JZ`, `JN`, `JC`, `JMP`, `CALL`: absolute word address in `0..4095`; **assembler raises an error** if target or `.ORG` vector content exceeds `4095`.
-- **Output formats:** `.hex` (Intel HEX / plain 8-hex-digit-per-line 4096-line image for ModelSim `textio`) and `.mif` (for Quartus M10K initialization).
+- **Output formats (frozen):**
+  - **ModelSim / GHDL (`<name>.hex`):** **plain 4096-line word image** (NOT Intel HEX) — line `i` (`0..4095`) is exactly 8 uppercase hex digits (`00000000` for unused words / `NOP`), directly readable via VHDL-93 `textio` `hread`.
+  - **Quartus M10K (`<name>.mif`):** standard Altera Memory Initialization File (`DEPTH = 4096; WIDTH = 32; ADDRESS_RADIX = HEX; DATA_RADIX = HEX;`).

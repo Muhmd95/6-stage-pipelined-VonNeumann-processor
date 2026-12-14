@@ -46,7 +46,7 @@ Use a 33-bit unsigned intermediate (`sum_33`, `diff_33`, `inc_33`) so carry/borr
 - **`n_out <= result(31);`**
 - *VHDL-93 rule:* a comparison such as `(a and (x = y))` mixes `std_logic` with `boolean` and does not compile. Use the local `b2s()` helper (see Unit 04) wherever a comparison feeds a `std_logic` expression.
 - *Resource note:* `ALU_ADD`, `ALU_SUB`, and `ALU_INC` can share one 33-bit add/sub core in Quartus to save ~16 ALMs. **Not measured.**
-- *Flag meaning after `CMP a,b` with `C = borrow`:* `Z` ⇒ equal, `N` ⇒ signed `a < b`, `C` ⇒ unsigned `a < b`. `JC` therefore means unsigned-less-than. Agent 4's branch tests must match this. `CMP` has no opcode of its own in EX1: Unit 03 decodes `FN_CMP` as `alu_op=0001` (`ALU_SUB`), `ccr_en="11"`, `reg_write=0`, so `CMP` inherits exactly the `SUB` borrow and writes no register.
+- *Flag meaning after `CMP a,b` with `C = borrow`:* `Z = '1'` iff `a = b`, `N = result(31)` (sign bit of `a - b`; equals signed `a < b` only when no signed overflow occurs), `C = '1'` iff `unsigned(a) < unsigned(b)` (`JC` therefore means unsigned-less-than). Agent 4's branch tests must match this. `CMP` has no opcode of its own in EX1: Unit 03 decodes `FN_CMP` as `alu_op=0001` (`ALU_SUB`), `ccr_en="11"`, `reg_write=0`, so `CMP` inherits exactly the `SUB` borrow and writes no register.
 
 ---
 
@@ -65,7 +65,7 @@ Use a 33-bit unsigned intermediate (`sum_33`, `diff_33`, `inc_33`) so carry/borr
 | `rti_flags` | in | `std_logic_vector(2 downto 0)` | — | `q(31 downto 29)` (`rti_flags(2)=Z, rti_flags(1)=N, rti_flags(0)=C`) |
 | `z_out`, `n_out`, `c_out` | out | `std_logic` | `'0'` | To `branch_unit`, EX2 interrupt packer, `processor_top` (`ccr_dbg = '0' & C & N & Z`) |
 
-### Per-Bit Priority Equations (`rising_edge(clk)`; `rst` checked before `global_en`)
+### Per-Bit Priority Equations (`process(clk, rst)`: asynchronous active-high `rst`, rising-edge `clk`)
 
 Priority order: **`1. Rst` > `2. Valid RTI restore` > `3. Valid EX1 ALU write` > `4. Valid EX2 taken branch clear` > `5. Hold`**:
 

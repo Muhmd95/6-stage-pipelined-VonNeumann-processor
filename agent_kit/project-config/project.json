@@ -15,7 +15,7 @@
     "reset": {
       "signal": "rst",
       "active_level": "1",
-      "assertion": "per reviewed unit contract; master permits sync or async",
+      "assertion": "asynchronous active-high across all clocked CPU state (never on M10K RAM array)",
       "normal_update_edge": "rising; register-file writes falling",
       "scope": "resettable CPU state; individual values specified by unit contracts",
       "clear_ram_contents": false,
@@ -77,8 +77,8 @@
   "assembly_format": {
     "isa_document": "docs/units/01_Packages_and_ISA.md",
     "syntax_document": "docs/units/01_Packages_and_ISA.md",
-    "image_format_document": null,
-    "status": "ISA/syntax source bound; exact numeric-literal and image serialization contract needs reconciliation before implementation."
+    "image_format_document": "docs/units/01_Packages_and_ISA.md",
+    "status": "Frozen: plain 4096-line 8-hex-digit .hex (ModelSim/GHDL textio) and .mif (Quartus M10K)."
   },
   "kit_root": "agent_kit"
 }

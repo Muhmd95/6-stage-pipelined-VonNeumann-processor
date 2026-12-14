@@ -99,8 +99,9 @@ end entity hazard_detection_unit;
 
 architecture rtl of hazard_detection_unit is
 
-    -- Local encodings.  Move to config_pkg / isa_pkg when Agent 1 publishes them.
-    constant BOOT_RUN  : std_logic_vector(1 downto 0) := "01";
+    -- Local encodings (matches Unit 01/02 config_pkg: BOOT_RUN="00", BOOT_ADDR="01", BOOT_WAIT_Q="10").
+    -- Import directly from work.config_pkg once Owner 1 publishes rtl/pkg/config_pkg.vhd.
+    constant BOOT_RUN  : std_logic_vector(1 downto 0) := "00";
 
     constant INT_NONE  : std_logic_vector(1 downto 0) := "00";
     constant INT_HW    : std_logic_vector(1 downto 0) := "01";
@@ -260,11 +261,13 @@ begin
     swap_fwd_inhibit <= id_ex1_v and id_ex1_is_swap and id_ex1_swap_phase;
 
     -- ---------------------------------------------------------------------
-    -- Software interrupt micro-sequence (two injected uops, one cycle apart)
-    -- ---------------------------------------------------------------------
+    -- Software interrupt micro-sequence (two injected uops, one cycle apart).
+    -- Deliberately NOT gated off by hw_draining_i: if a SW INT is already in
+    -- IF/ID (or just finished uop1) when HW_DRAIN begins, it must complete both
+    -- micro-ops so uop1's stack push is never orphaned and SW INT is never dropped.
     sw_int_active <= if_id_v and id_is_sw_int and (not hw_active) and
-                     (not hw_draining_i) and (not load_pc_in_pipe) and
-                     (not hlt_in_pipe) and (not ex2_mispredict);
+                     (not load_pc_in_pipe) and (not hlt_in_pipe) and
+                     (not ex2_mispredict);
 
     sw_int_hold <= sw_int_active and (not sw_int_step_q);
 
@@ -307,22 +310,20 @@ begin
     hw_state_dbg <= hw_state_q;
 
     -- ---------------------------------------------------------------------
-    -- Clocked state.  Six flip-flops.
+    -- Clocked state.  Seven logical flip-flops (1+1+1+1+3).
     -- ---------------------------------------------------------------------
-    p_state : process (clk)
+    p_state : process (clk, rst)
     begin
-        if rising_edge(clk) then
-            -- rst before global_en: HLT drops global_en, so a reset pressed
-            -- after HLT would never clear the SWAP phase or the bare FSM
-            -- leftover of an interrupt sequence.  (See Unit 04 §2.)
-            if rst = '1' then
-                swap_phase_q   <= '0';
-                sw_int_step_q  <= '0';
-                hwint_prev_q   <= '0';
-                intr_pending_q <= '0';
-                hw_state_q     <= HW_IDLE;
+        -- Asynchronous active-high rst (wakes HLT immediately regardless of global_en).
+        if rst = '1' then
+            swap_phase_q   <= '0';
+            sw_int_step_q  <= '0';
+            hwint_prev_q   <= '0';
+            intr_pending_q <= '0';
+            hw_state_q     <= HW_IDLE;
 
-            elsif global_en = '1' then
+        elsif rising_edge(clk) then
+            if global_en = '1' then
 
                 -- edge detector inside global_en: a HWINT edge that arrives
                     -- while the machine is halted is genuinely ignored, matching

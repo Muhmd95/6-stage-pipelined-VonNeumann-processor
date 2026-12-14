@@ -1,8 +1,8 @@
 # Master Processor Architecture Specification — F26 6-Stage Von-Neumann Pipelined CPU
 
-**Document role:** Single authoritative architecture specification for Phase 2 RTL design, per-unit documentation breakdown, ModelSim verification, and Quartus synthesis.  
+**Document role:** **Single Source of Truth** for processor architecture, Phase 2 RTL contracts, per-unit documentation breakdown, ModelSim verification, and Quartus synthesis. **Governance rule:** any major architectural or shared-interface update must be recorded in this document first and reflected in `AGENTS.md` and `agent_kit/project-config/DECISIONS.md` so all four owners stay synchronized.  
 **Sources merged:** `Phase1_Arch_Project.pdf` (pp. 2–14), `Final-Design.drawio.xml`, `Design_Description.md`, `Architecture_Spec.md`, `Architecture_Project_F26.pdf`, and all finalized user design decisions.  
-**Target device:** Intel/Altera Cyclone V **`5CSEMA5F31C6`** (DE1-SoC), Quartus Prime Lite 16.1, default compiler settings.  
+**Target device:** Intel/Altera Cyclone V **`5CSEMA5F31C6`** (DE1-SoC), Quartus Prime Lite 16.1 (16.1.0.196), default compiler settings.  
 **Ranking metric:** Logic utilization in ALMs (ties broken by total registers) on the **static-prediction** build (`DYNAMIC_PREDICT = false`), with non-zero M10K block memory bits (`131,072` bits) and all test programs passing.
 
 ---
@@ -21,12 +21,14 @@
   - **Interrupt stack word layout (fixed):** `[31:29] = {Z, N, C}` (`bit 31 = Z`, `bit 30 = N`, `bit 29 = C`), `[28:12] = 0`, `[11:0] = PC_save[11:0]`. `RTI` restores `Z ← q[31]`, `N ← q[30]`, `C ← q[29]`, and `PC ← q[11:0]`.
   - **Reset & interrupt vectors:** `M[0]` holds the boot entry PC (not decoded as an instruction), `M[1]` = HW interrupt vector, `M[2]` = SW `INT 0` vector, `M[3]` = SW `INT 1` vector.
   - **I/O & control ports:** `IN_Port[31:0]`, `OUT_Port[31:0]` (via `OUT_Reg`), `HWINT_IN` (`INTR.IN`), `Rst` (`RESET.IN`), `clk`.
-- **Clocking contract:**
+- **Clocking & reset contract:**
   - **All pipeline registers, PC, SP, CCR, OUT_Reg, HDU/FSM state, and the M10K RAM** use **`rising_edge(clk)`** (one ungated clock; `Global_EN` is a register/RAM enable controlled by `HLT`, never a clock gate).
   - **Register File only:** half-cycle split — writes on **`falling_edge(clk)`** (first half of cycle) and reads combinationally (second half before `ID/EX1` rising edge), resolving same-cycle WB-write / ID-read with zero extra ALMs.
+  - **Reset policy (uniform across all RTL):** **asynchronous active-high `rst`** (`if rst = '1' then ... elsif rising_edge(clk) then if global_en = '1' then ...`, and `falling_edge(clk)` for RF) across all clocked CPU state so reset always wakes a halted (`HLT`) processor immediately. M10K RAM array and `addr_reg` have **no reset** (RAM contents never cleared).
+  - **Interrupt scope:** **No nested interrupts** are required.
 - **Memory & fetch timing (all-rising-edge bypass):**
   - **Data side:** EX2 combinational `ex2_m_address`, `ex2_m_data`, `MemRead`, and `MemWrite` bypass `EX2/MEM` directly into the RAM port; RAM read output `q` (`Read data`) feeds `MEM/WB` (and `Returned_PC`/`CCR`) directly with no output register.
-  - **Fetch side:** combinational `next_pc` (the input to `PC_reg`, not its output) bypasses `PC_reg` directly into the RAM address mux, paired with `fetch_granted` (1 FF) and the reset sequencer `boot_st` (`BOOT_ADDR → boot_wait_q → RUN`).
+  - **Fetch side:** combinational `next_pc` (the input to `PC_reg`, not its output) bypasses `PC_reg` directly into the RAM address mux, paired with `fetch_granted` (1 FF) and the reset sequencer `boot_st` (`BOOT_ADDR="01" → BOOT_WAIT_Q="10" → BOOT_RUN="00"`).
 
 ---
 
@@ -61,7 +63,7 @@ Register IDs occupy the low 3 bits of each 5-bit field (`Ra[2:0]`, `Rb[2:0]`, `R
 | `Alu_Op[3:0]` | Operation | Result (`Alu_out`) | Carry (`C_out`) | Instructions |
 |---|---|---|---|---|
 | `0000` | `ADD` | `A + B` | Adder carry-out | `ADD`, `IADD` |
-| `0001` | `SUB` | `A − B` | Borrow/carry-out | `SUB`, `CMP` |
+| `0001` | `SUB` | `A − B` | **Borrow** (`'1'` iff `unsigned(A) < unsigned(B)`) | `SUB`, `CMP` |
 | `0010` | `AND` | `A & B` | — | `AND` |
 | `0011` | `NOT` | `~A` | — | `NOT` |
 | `0100` | `INC` | `A + 1` | Carry-out | `INC` |
@@ -135,9 +137,8 @@ Because **EX2, MEM, and WB never stall**, port arbitration is purely combination
 
 IF keeps three small state registers: `PC_reg[11:0]`, `fetch_granted` (1 bit: `'1'` if IF won the RAM port at edge E), and `boot_st[1:0]` (`BOOT_ADDR → boot_wait_q → RUN`). Because `next_pc` drives both `PC_reg` and `RAM.addr_reg` on the same rising edge, **`PC_reg` directly holds the PC of the word currently on `q`** (no separate `fetch_pc_hold` register or skid buffer needed).
 
-**Optimized `PC_en` & flat 4:1 `pc_mux` (saves ~12–18 ALMs on Cyclone V):**
-- **`PC_en`** is applied inside `pc_mux` *before* the tap to `ram_addr` via a carry-in incrementer so `PC_reg` and RAM never drift apart on holds:
-  - `PC_en = (boot_st = RUN) AND fetch_granted AND IF_ID_EN AND (NOT hw_draining)`
+**Optimized `PC_en` & flat 4:1 `pc_mux` (estimated ~12–18 ALMs saved on Cyclone V; unmeasured):**
+- **`PC_en`** is driven **solely by `hazard_detection_unit`** (`docs/units/04_Hazard_Detection_Unit.md`) — including `BOOT_RUN`, `fetch_granted`, `IF_ID_EN`, `drain_consume_w2`, `~hw_active`, `~load_pc_in_pipe`, and `~hlt_in_pipe` — and is applied inside `pc_mux` *before* the tap to `ram_addr` via a carry-in incrementer so `PC_reg` and RAM never drift apart on holds:
   - `pc_seq[11:0] = PC_reg + PC_en` (`PC_reg + 1` when `PC_en = '1'`, `PC_reg` hold when `PC_en = '0'` — eliminates the 12-bit hold mux).
 - All three `q[11:0]` sources (`boot_wait_q`, `LOAD_PC_MEM`, and dynamic `IF_BR_DST`) share a single mux input, collapsing next-PC selection into one **2-bit `pc_sel[1:0]`** priority encoder + one flat 12-bit 4:1 mux:
 
@@ -161,13 +162,13 @@ No multi-kind RAM tag register is needed. Every `q` (`Read data`) appearing afte
 | Request granted at edge E | State saved at edge E | Qualification before edge E+1 | Destination for `q` at edge E+1 |
 |---|---|---|---|
 | **Reset boot (`M[0]`)** | `boot_st = boot_wait_q` | `boot_st = boot_wait_q` | `next_pc ← q[11:0]` (`PC_reg` & RAM); then `RUN`. |
-| **IF Word 1** | `fetch_granted = 1`; `PC_reg = req PC` | `fetch_granted AND (NOT fetch_kill) AND IF_ID_EN AND (NOT id_is_2word)` | `IF/ID` (`Instruction ← q`, `PC ← PC_reg`, `V ← 1`). |
-| **IF Word 2 (Cargo)** | `fetch_granted = 1`; `IF/ID` holds Word 1 (`w = 1`) | `fetch_granted AND (NOT fetch_kill) AND IF_ID_EN AND id_is_2word` | `ID/EX1.Imm ← q` (and `IF_BR_DST` in dynamic mode); `IF/ID ← bubble (V=0)`. |
+| **IF Word 1** | `fetch_granted = 1`; `PC_reg = req PC` | `fetch_granted AND (NOT word1_kill) AND IF_ID_EN AND (NOT id_is_2word)` | `IF/ID` (`Instruction ← q`, `PC ← PC_reg`, `V ← 1`). |
+| **IF Word 2 (Cargo)** | `fetch_granted = 1`; `IF/ID` holds Word 1 (`w = 1`) | `fetch_granted AND (NOT Rst) AND (NOT FlushID) AND IF_ID_EN AND id_is_2word` | `ID/EX1.Imm ← q` (and `IF_BR_DST` in dynamic mode); `IF/ID ← bubble (V=0)`. |
 | **`LDD` / `POP` read** | `EX2/MEM`: `V=1, MemRead=1, LOAD_PC_MEM=0, RegWrite=1`; `fetch_granted=0` | `EX2_MEM.V AND EX2_MEM.MemRead AND EX2_MEM.RegWrite AND (NOT EX2_MEM.LOAD_PC_MEM)` | `MEM/WB.Read_data ← q`. |
 | **`RET` / `RTI` / `INT` vector read** | `EX2/MEM`: `V=1, MemRead=1, LOAD_PC_MEM=1, RTI`; `fetch_granted=0` | `EX2_MEM.V AND EX2_MEM.MemRead AND EX2_MEM.LOAD_PC_MEM` | `next_pc ← q[11:0]`; if `EX2_MEM.RTI=1`, `CCR ← q[31:29]` (`Z,N,C`). |
 | **Store (`STD`/`PUSH`/`CALL`/`INT µ1`) or idle** | `fetch_granted=0`; `EX2/MEM.MemRead=0` | None true | Ignore `q` (write already committed once at edge E). |
 
-*Note:* `fetch_kill` is the combinational kill condition `Rst OR FlushID OR hw_draining`; `id_is_2word = IF_ID.V AND w` aligns Word-2 capture without an extra `fetch_is_cargo` flip-flop.
+*Note:* `word1_kill = Rst OR FlushID OR hw_draining` blocks **new Word-1 admission into `IF/ID` only**; **`hw_draining` never blocks Word-2 Cargo capture** (`ID/EX1.Imm ← q`) so an already-fetched 2-word instruction sitting in `IF/ID` completes cleanly during `HW_DRAIN` while `drain_consume_w2` advances `PC_reg` once. `id_is_2word = IF_ID.V AND w` aligns Word-2 capture without an extra `fetch_is_cargo` flip-flop.
 
 ---
 
@@ -188,13 +189,13 @@ No multi-kind RAM tag register is needed. Every `q` (`Read data`) appearing afte
 
 ### 5.2 Pipeline Registers & Exact Bit Widths
 
-All valid bits clear to `0` on `Rst` or flush; all pipeline registers are gated by `Global_EN`.
+All five pipeline registers (`IF/ID`, `ID/EX1`, `EX1/EX2`, `EX2/MEM`, `MEM/WB`) use **explicit named `_in`/`_out` ports** consistently (no flat `d_in`/`q` vectors). All valid bits and controls clear to `0` on asynchronous `rst` or flush; clocked updates are gated by `Global_EN`.
 
 | Register | Fields (bits) | Width (static) |
 |---|---|---:|
 | **IF/ID** | `Instruction` (32), `PC` (12), `V` (1) | **45** |
 | **ID/EX1** | WB (2), MEM (6), EX2 (10), EX1 (10: `Alu_Op[3:0]`, `CCR_en[1:0]`, `IN_en`, `ALUSrcB_Sel`, `swap_phase`, `is_swap`), `is_HLT` (1), `PC` (12), `R1` (32), `R2` (32), `Imm` (32), `Rsrc1` (3), `Rsrc2` (3), `Rdst` (3), `INT_op` (2), `V` (1) *(+1 `pred_taken` if dynamic)* | **149** |
-| **EX1/EX2** | WB (2), MEM (6), EX2 (10), `is_HLT` (1), `PC` (12), `R1_fwd` (32), `R2_fwd` (32), `Alu_out` (32), `INT_op` (2), `Rdst` (3), `V` (1) *(+1 `pred_taken` if dynamic)* | **133** |
+| **EX1/EX2** | Named ports (`DYNAMIC_PREDICT` generic): WB (2), MEM (6), EX2 (10), `is_HLT` (1), `PC` (12), `R1_fwd` (32), `R2_fwd` (32), `Alu_out` (32), `INT_op` (2), `Rdst` (3), `V` (1) *(+1 `pred_taken` if dynamic)* | **133** |
 | **EX2/MEM** | WB (2), MEM response (5: `MemRead`, `OUT_en`, `LOAD_PC_MEM`, `RET`, `RTI`), `is_HLT` (1), `Alu_out` (32), `Rdst` (3), `V` (1) | **44** |
 | **MEM/WB** | WB (2), `is_HLT` (1), `Read_data` (32), `Alu_out` (32), `Rdst` (3), `V` (1) | **71** |
 
@@ -225,14 +226,15 @@ Priority order (nearest valid producer wins; no memory-to-memory forwarding):
 - **Phase 1 (`IF_ID.V AND is_swap AND swap_phase`):** `SwapHold = 0` (`IF_ID_EN = 1`, releases `IF/ID` for next instruction), `swap_sel = 1` → `Alu_Op = 1101 (PASS_A)` and `Rdst_mux = Rb` → writes `Rb ← old Ra`; sets `swap_phase <= '0'`.
 - **`swap_fwd_inhibit` (HDU/EX1 → Forwarding Unit):** `ID_EX1.V AND ID_EX1.is_swap AND ID_EX1.swap_phase` (asserted **only in Phase 1**). Gates off **only the `EX1/EX2` (ALU-to-ALU) tap**, blocking Phase 0 from overwriting `old Ra` while preserving forwarding from older producers in `EX2/MEM`, `MEM/WB`, and the falling-edge RF.
 
-### 6.4 Interrupt Control (HW & SW)
+### 6.4 Interrupt Control (HW & SW — No Nested Interrupts)
 
-- **`INT_op[1:0]`:** `00` none, `01` HW (`M[1]`), `10` SW `INT 0` (`M[2]`), `11` SW `INT 1` (`M[3]`). Micro-op sequencing uses HDU `int_step`.
+- **Scope:** **No nested interrupts** are required.
+- **`INT_op[1:0]`:** `00` none, `01` HW (`M[1]`), `10` SW `INT 0` (`M[2]`), `11` SW `INT 1` (`M[3]`). Micro-op sequencing uses HDU `sw_int_step_q` / `hw_state_q`.
 - **HW interrupt (`HWINT_IN`):** Rising edge latches `intr_pending <= '1'` (ignored while `halted = '1'`).
-  1. **DRAIN:** `hw_draining = '1'` blocks new fetches into `IF/ID` while letting `IF/ID` (including any 2-word op) and `EX1..WB` drain until all five stage valids are `0` (in-flight redirects still update `PC_reg`).
+  1. **DRAIN:** `hw_draining = '1'` blocks **new Word-1 fetches** into `IF/ID` while letting any instruction already in `IF/ID` (including a 2-word op consuming Word 2 or an already-fetched/in-progress `SW INT` finishing both micro-ops) and `EX1..WB` drain until all five stage valids are `0` (in-flight redirects still update `PC_reg`).
   2. **µop 1 (`PUSH`):** Injects `MemWrite=1`, `ST_op=1`, `PUSH_CALL_INT=1`, `MemAddress_sel=01`, `MemData_sel=10`, `INT_op=01` → pushes `{Z, N, C, 17'b0, PC_reg[11:0]}` (`PC_reg + 0`) at `SP`, decrements `SP`.
   3. **µop 2 (`LOAD_PC`):** Injects `MemRead=1`, `MemAddress_sel=10`, `INT_op=01`, `LOAD_PC_MEM=1` → reads `M[1]` into `next_pc` under RET-class protection; clears `intr_pending` upon completion.
-- **SW interrupt (`INT idx`):** Skips drain; holds `IF/ID` 1 cycle to issue µop 1 (`PUSH` with `PC + 1`, `INT_op = 10/11`), then µop 2 (`LOAD_PC_MEM` from `M[2 + idx]`) under RET-class protection. A `FlushID` from an older redirect resets `int_step <= '0'`.
+- **SW interrupt (`INT idx`):** Skips drain; holds `IF/ID` 1 cycle to issue µop 1 (`PUSH` with `PC + 1`, `INT_op = 10/11`), then µop 2 (`LOAD_PC_MEM` from `M[2 + idx]`) under RET-class protection. A `FlushID` from an older redirect resets `sw_int_step_q <= '0'`. Because `sw_int_active` is not gated off by `hw_draining`, an already-started `SW INT` always finishes µop 2 cleanly and never leaves an orphaned stack push.
 
 ### 6.5 Branch Prediction (`DYNAMIC_PREDICT : boolean` Generic)
 
@@ -248,10 +250,10 @@ Switching between static and dynamic modes is controlled by a single top-level V
 - **When `DYNAMIC_PREDICT = true` (dynamic bonus build):**
   - Single global 2-bit saturating counter (`00` Strong NT, `01` Weak NT, `10` Weak T, `11` Strong T), trained in EX2 **only** on valid conditional branches (`Update_EN = EX1_EX2.V AND EX1_EX2.Br_c AND (Jump_sel /= "11")`).
   - No BTB/target cache: when a branch/jump (`JZ/JN/JC/JMP/CALL`) is in ID with `fetch_granted = 1` and `IF_ID_EN = 1`, Word 2 on `q` supplies `IF_BR_DST` directly.
-  - `pred_taken_id = counter_pred` for `JZ`/`JN`/`JC`, and `'1'` (unconditional) for `JMP`/`CALL` (without consulting or training the counter). Whenever `pred_taken_id = '1'`, ID redirects `next_pc <= IF_BR_DST` immediately and latches `ID/EX1.pred_taken <= '1'`.
+  - `pred_intent = counter_pred` for `JZ`/`JN`/`JC`, and `'1'` (unconditional) for `JMP`/`CALL` (without consulting or training the counter). `dyn_id_redirect` qualifies `pred_intent` with `id_valid AND fetch_granted AND if_id_en AND (NOT flush_id) AND (NOT hw_draining)`. Whenever `dyn_id_redirect = '1'`, ID redirects `next_pc <= IF_BR_DST` immediately, and **`pred_taken_id = dyn_id_redirect`** is what latches into `ID/EX1.pred_taken` (the *actually accepted* redirect, never raw predictor intent, so `JMP`/`CALL` cannot skip EX2 correction if ID redirect was suppressed).
   - In EX2, `JMP`/`CALL` evaluate `1 XOR 1 = 0` (no second flush; `CALL` still pushes `PC + 2` cleanly in EX2 while `M[target]` is only in ID), and conditional branches flush 3 slots only on true mispredictions.
 
-### 6.6 PC/CCR Priority & Measured Penalties
+### 6.6 PC/CCR Priority & Estimated Cycle Penalties (To Be Measured in Integrated Simulation)
 
 **PC event priority:** `1. Rst/boot` > `2. Valid LOAD_PC_MEM` > `3. Valid EX2 redirect/mispredict` > `4. Dynamic ID redirect` > `5. Local stall/hold` > `6. PC_reg + 1`.  
 **CCR priority:** `1. Rst` > `2. Valid RTI restore (q[31:29])` > `3. Valid EX1 ALU write (CCR_en)` > `4. Valid EX2 taken JZ/JN/JC tested-flag clear`.
@@ -289,12 +291,15 @@ Switching between static and dynamic modes is controlled by a single top-level V
 
 ## 8. Verification Obligations & Planned Per-Unit Breakdown
 
-**Verification requirements:**
-- Simulate all 29 instructions, 2-word boundaries, out-of-range address assertions, all forwarding taps, load-use, EX2/IF collisions, `SWAP` (including `ADD R1; ADD R2; SWAP R1,R2` and `POP; SWAP`), `CALL`/`RET`, nested `INT`/`RTI`, HW interrupt during 2-word/branch/RET, `HLT` with in-flight writes, and reset `PC ← M[0]`.
-- Test static build (`DYNAMIC_PREDICT = false`) first, then dynamic build (`DYNAMIC_PREDICT = true`).
-- Confirm in Quartus 16.1 (`5CSEMA5F31C6`) Flow Summary: `Total block memory bits = 131,072` (single M10K), zero inferred latches, clean ModelSim `.do` waveform (`R0`–`R7`, `PC`, `SP`, `CCR`, `clk`, `Rst`, `HWINT_IN`, `IN_Port`, `OUT_Port`).
+**Verification & integration requirements:**
+- **No RTL stage wrappers:** Keep `rtl/` flat per `Folder_Architecture.md` (`memory_stage.vhd` + `processor_top.vhd` + `de1soc_top.vhd`).
+- **Incremental integration testbenches:** Run 3 focused boundary testbenches (`sim/tb/tb_if_id.vhd`, `sim/tb/tb_id_ex1_ex2.vhd`, `sim/tb/tb_ex2_mem_wb.vhd`) before `sim/tb/tb_processor_top.vhd`.
+- **Full static regression:** Simulate all 29 instructions, 2-word boundaries, out-of-range address assertions, all forwarding taps (incl. `R0`), load-use, EX2/IF collisions, `SWAP` (incl. `ADD R1; ADD R2; SWAP R1,R2` and `POP; SWAP`), `CALL`/`RET`, `INT 0/1`/`RTI`, HW interrupt during 2-word/branch/`RET`/`SW INT`, `HLT` with in-flight writes, and reset `PC ← M[0]` (including reset while halted).
+- **Assembler image formats:** `scripts/assemble.py` outputs **plain 4096-line `.hex`** (8 hex digits/line for ModelSim/GHDL `textio`) and **`.mif`** (for Quartus M10K init).
+- Test static build (`DYNAMIC_PREDICT = false`) first; optional dynamic build (`DYNAMIC_PREDICT = true`) is deferred until static passes.
+- Confirm in **Quartus Prime Lite 16.1.0.196** (`5CSEMA5F31C6`, default settings) Flow Summary: `Total block memory bits = 131,072` (non-zero M10K blocks), zero inferred latches, `.sof` generated, and clean ModelSim `.do` waveform (`R0`–`R7`, `PC`, `SP`, `CCR`, `clk`, `Rst`, `HWINT_IN`, `IN_Port`, `OUT_Port`).
 
-**Next step — 10 standalone unit `.md` files under `Final Design/units/` (mapped 1-to-1 to `Folder_Architecture.md`):**
+**Per-unit contracts under `docs/units/` (mapped 1-to-1 to `Folder_Architecture.md`):**
 1. `01_Packages_and_ISA.md` (`rtl/pkg/isa_pkg.vhd`, `config_pkg.vhd`, `scripts/assemble.py`)
 2. `02_Fetch_Stage_IF.md` (`rtl/fetch/pc_reg.vhd`, `pc_mux.vhd`, `if_id_reg.vhd`, `dynamic_predictor.vhd`)
 3. `03_Decode_Stage_ID.md` (`rtl/decode/control_unit.vhd`, `register_file.vhd`, `id_ex1_reg.vhd`)

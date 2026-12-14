@@ -31,9 +31,39 @@
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `BOOT_RUN` | `"00"` | Normal execution |
+| `BOOT_RUN` | `"00"` | Normal execution *(imported by `pc_reg`, `pc_mux`, `if_id_reg`, `memory_stage`, `hazard_detection_unit`)* |
 | `BOOT_ADDR` | `"01"` | Reset entry: forces `ram_addr = 0` so M10K samples `M[0]` |
 | `BOOT_WAIT_Q` | `"10"` | Captures `q[11:0]` (`M[0]`) into `next_pc` / `PC_reg` / `ram_addr` |
+
+### Frozen `ex1_ex2_reg` Flat-Vector Slice Constants (`EX1_EX2_W = 133`)
+
+Matches implemented `rtl/execute1/ex1_ex2_reg.vhd` (`d_in`/`q` `132 downto 0`; optional dynamic `pred_taken` appends at bit `133`):
+
+| Slice Constant(s) | Bit(s) | Field |
+|---|---|---|
+| `E12_V` | `132` | `v` (valid) |
+| `E12_INT_OP_HI` / `LO` | `131 downto 130` | `int_op[1:0]` |
+| `E12_RDST_HI` / `LO` | `129 downto 127` | `rdst[2:0]` (post-SWAP `rdst_eff`) |
+| `E12_ALU_OUT_HI` / `LO` | `126 downto 95` | `alu_out[31:0]` (post-`IN_Port` mux) |
+| `E12_R2_FWD_HI` / `LO` | `94 downto 63` | `r2_fwd[31:0]` (forwarded `Rb`) |
+| `E12_R1_FWD_HI` / `LO` | `62 downto 31` | `r1_fwd[31:0]` (forwarded `Ra`) |
+| `E12_PC_HI` / `LO` | `30 downto 19` | `pc[11:0]` |
+| `E12_IS_HLT` | `18` | `is_hlt` |
+| `E12_JUMP_SEL_HI` / `LO` | `17 downto 16` | `jump_sel[1:0]` |
+| `E12_BR_C` | `15` | `br_c` |
+| `E12_MADDR_SEL_HI` / `LO` | `14 downto 13` | `mem_addr_sel[1:0]` |
+| `E12_MDATA_SEL_HI` / `LO` | `12 downto 11` | `mem_data_sel[1:0]` |
+| `E12_ST_OP` | `10` | `st_op` |
+| `E12_PUSH_CALL_INT` | `9` | `push_call_int` |
+| `E12_IS_CALL` | `8` | `is_call` |
+| `E12_IS_RET` | `7` | `is_ret` |
+| `E12_IS_RTI` | `6` | `is_rti` |
+| `E12_MEM_READ` | `5` | `mem_read` |
+| `E12_MEM_WRITE` | `4` | `mem_write` |
+| `E12_OUT_EN` | `3` | `out_en` |
+| `E12_LOAD_PC_MEM` | `2` | `load_pc_mem` |
+| `E12_MEM_TO_REG` | `1` | `mem_to_reg` |
+| `E12_REG_WRITE` | `0` | `reg_write` |
 
 ---
 
@@ -122,4 +152,6 @@
     - `IADD`, `LDD`, `STD`: sign-extend 16-bit (or accept full 32-bit) value into 32-bit Word 2.
     - `LDM`, `SHL`, `SHR`: zero-extend 16-bit hex constant (or accept full 32-bit) into 32-bit Word 2.
     - `JZ`, `JN`, `JC`, `JMP`, `CALL`: absolute word address in `0..4095`; **assembler raises an error** if target or `.ORG` vector content exceeds `4095`.
-- **Output formats:** `.hex` (Intel HEX / plain 8-hex-digit-per-line 4096-line image for ModelSim `textio`) and `.mif` (for Quartus M10K initialization).
+- **Output formats (frozen):**
+  - **ModelSim / GHDL (`<name>.hex`):** **plain 4096-line word image** (NOT Intel HEX) — line `i` (`0..4095`) is exactly 8 uppercase hex digits (`00000000` for unused words / `NOP`), directly readable via VHDL-93 `textio` `hread`.
+  - **Quartus M10K (`<name>.mif`):** standard Altera Memory Initialization File (`DEPTH = 4096; WIDTH = 32; ADDRESS_RADIX = HEX; DATA_RADIX = HEX;`).

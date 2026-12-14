@@ -22,7 +22,8 @@ end entity tb_hazard_detection_unit;
 
 architecture sim of tb_hazard_detection_unit is
 
-    constant BOOT_RUN  : std_logic_vector(1 downto 0) := "01";
+    constant BOOT_RUN  : std_logic_vector(1 downto 0) := "00";
+    constant BOOT_ADDR : std_logic_vector(1 downto 0) := "01";
     constant HW_IDLE   : std_logic_vector(2 downto 0) := "000";
     constant HW_DRAIN  : std_logic_vector(2 downto 0) := "001";
     constant HW_PUSH   : std_logic_vector(2 downto 0) := "010";
@@ -211,7 +212,7 @@ begin
 
         -- boot still loading: no fetch ---------------------------------------
         wait until falling_edge(clk);
-        boot_st <= "00";
+        boot_st <= BOOT_ADDR;
         wait for 1 ns;
         check_sl(pc_en, '0', "boot not running pc_en=0");
         wait until falling_edge(clk);
@@ -487,7 +488,36 @@ begin
         check_sl(int_inject_uop1, '0', "SWINT uop1 done");
         check_sl(int_inject_uop2, '1', "SWINT uop2 next");
         check_sl(if_id_en, '1', "SWINT releases after uop2");
+        wait until rising_edge(clk);          -- complete uop2 so sw_int_step_q returns to '0'
         wait until falling_edge(clk);
+
+        -- 8b. SW INT uop2 must still complete when HW_DRAIN is active ---------
+        clear_all;
+        wait until falling_edge(clk);
+        hwint_in <= '1';
+        wait until rising_edge(clk);          -- intr_pending_q <= '1' (still HW_IDLE)
+        wait until falling_edge(clk);
+        hwint_in     <= '0';
+        if_id_v      <= '1';
+        id_is_sw_int <= '1';
+        id_int_idx   <= '0';
+        wait until rising_edge(clk);          -- SW uop1 issues (step->1) AND HW IDLE->DRAIN
+        wait for 1 ns;
+        check_sl(hw_draining, '1', "8b HW_DRAIN active mid-SWINT");
+        check_sl(int_inject_uop2, '1', "8b SWINT uop2 completes during HW_DRAIN");
+        wait until rising_edge(clk);          -- SW uop2 issues (step->0)
+        wait until falling_edge(clk);
+        if_id_v      <= '0';
+        id_is_sw_int <= '0';
+        -- return HW FSM cleanly to IDLE before scenario 9
+        wait until rising_edge(clk);          -- DRAIN -> PUSH
+        wait until rising_edge(clk);          -- PUSH -> LOAD
+        wait until rising_edge(clk);          -- LOAD -> WAIT_MEM
+        wait until falling_edge(clk);
+        load_pc_mem_valid <= '1';
+        wait until rising_edge(clk);          -- WAIT_MEM -> IDLE
+        wait until falling_edge(clk);
+        load_pc_mem_valid <= '0';
 
         -- 9. no phantom vector when no interrupt is active -------------------
         clear_all;

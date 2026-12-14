@@ -79,8 +79,13 @@ Legend: files/folders without a marker exist in the working tree.
 │     ├─ run_agent3.do              # ModelSim script (not yet executed — no ModelSim on this machine)
 │     └─ logs/
 │        └─ agent3_ghdl_2026-12-12.log   # GHDL transcript incl. mutation checks (377 checks total)
-│  # whole-CPU integration tests/waveforms: planned, Person 4 (location agreed in WORKPLAN)
-│  # no sim/tb/, sim/wave/ or sim/programs/ tree exists yet
+│  # planned incremental integration & whole-CPU tests (no RTL stage wrappers):
+│  #   sim/tb/tb_if_id.vhd           (planned, Person 2)
+│  #   sim/tb/tb_id_ex1_ex2.vhd      (planned, Person 3)
+│  #   sim/tb/tb_ex2_mem_wb.vhd      (planned, Person 4)
+│  #   sim/tb/tb_processor_top.vhd   (planned, Person 4)
+│  #   sim/wave/processor_top.do     (planned, Person 4)
+│  #   sim/programs/{asm,hex}/       (planned, Persons 1 & 4)
 │
 ├─ scripts/                         # (planned)
 │  └─ assemble.py                   # (planned, Person 1) assembler -> memory image consumed by Person 4 tests
@@ -100,14 +105,8 @@ Legend: files/folders without a marker exist in the working tree.
   incl. register file; Person 2 = fetch/memory/write-back; Person 3 =
   hazard + forwarding + EX1; Person 4 = EX2 + top-level wiring + whole-CPU
   tests. No two owners edit one file concurrently.
-- Design authority: `docs/units/` + `docs/plans/Master_Processor_Architecture.md`;
-  `docs/Architecture_Project_F26.pdf` is the course contract. Older material
-  outside this repo (e.g. `ARCH_project/` on the Desktop) is background only
-  and is not copied in without an explicit user-approved file list.
-- Current agreed behavior highlights: static prediction first (dynamic is
-  deferred/optional); R0 is a normal GP register (no zero gate anywhere —
-  see `decisions.md` C1, reverted 2026-12-12); `SUB`/`CMP` carry is borrow;
-  reset is tested before `global_en` so reset works while halted.
+- Design authority: `docs/plans/Master_Processor_Architecture.md` is the **Single Source of Truth** (mirrored in `AGENTS.md` and `agent_kit/project-config/DECISIONS.md`); `docs/units/` defines per-owner contracts; `docs/Architecture_Project_F26.pdf` is the course contract. Older material outside this repo (e.g. `ARCH_project/` on the Desktop) is background only and is not copied in without an explicit user-approved file list.
+- Current agreed behavior highlights: static prediction first (dynamic is deferred/optional); falling-edge Register File write with `R0`–`R7` all normal GP registers (no zero gate anywhere — see `agent_kit/project-config/DECISIONS.md`); 4-bit `Alu_Op[3:0]`; `SUB`/`CMP` carry is borrow; **synchronous active-high `rst`** tested before `global_en` across all RTL; **no nested interrupts**; `BOOT_RUN = "00"`.
 - Quartus project files, SDC and pin assignments belong in `quartus/` when
   created. Generated artifacts (`build/`, `quartus/output_files/`, GHDL
   `work/`/`*.cf`) are never hand-edited or committed as source.

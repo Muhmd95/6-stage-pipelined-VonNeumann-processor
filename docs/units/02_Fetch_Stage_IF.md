@@ -28,8 +28,11 @@
 ### Sequential Equations (`rising_edge(clk)`)
 
 ```vhdl
--- Async or sync reset sets boot_st <= BOOT_ADDR ("01"), pc_out <= (others => '0'), fetch_granted <= '0'.
--- On rising_edge(clk) when global_en = '1':
+-- Uniform reset policy: synchronous active-high rst checked BEFORE global_en (so rst wakes HLT).
+-- On rising_edge(clk):
+--   if rst = '1' then
+--       boot_st <= BOOT_ADDR; pc_out <= (others => '0'); fetch_granted <= '0';
+--   elsif global_en = '1' then
 pc_out        <= next_pc;
 fetch_granted <= '1' when (boot_st /= BOOT_ADDR) and (data_req = '0') else '0';
 
@@ -54,7 +57,7 @@ end case;
 | `rst` | in | `std_logic` | Active-high reset |
 | `boot_st` | in | `std_logic_vector(1 downto 0)` | From `pc_reg` |
 | `pc_curr` | in | `std_logic_vector(11 downto 0)` | From `pc_reg.pc_out` |
-| `pc_en` | in | `std_logic` | From `hdu` (`(boot_st=RUN) & fetch_granted & if_id_en & ~hw_draining`) |
+| `pc_en` | in | `std_logic` | Solely driven by `hdu` (`docs/units/04_Hazard_Detection_Unit.md`) |
 | `ram_q_pc` | in | `std_logic_vector(11 downto 0)` | `q(11 downto 0)` from `memory_stage` (boot / `LOAD_PC_MEM` / `IF_BR_DST`) |
 | `load_pc_mem_valid` | in | `std_logic` | From `memory_stage` (`EX2_MEM.V & MemRead & LOAD_PC_MEM`) |
 | `ex2_redirect` | in | `std_logic` | From `branch_unit` (`mispredict`) |
@@ -116,11 +119,13 @@ end case;
 ### Register Bit Budget & Update Priority
 
 - **Total bits:** `32 (Instruction) + 12 (PC) + 1 (V) = 45 FFs`.
-- **Priority at `rising_edge(clk)` (gated by `global_en = '1'`):**
-  1. **`rst = '1'` or `flush_id = '1'`:** `v_out <= '0'`, `instr_out <= (others => '0')`.
-  2. **`if_id_en = '1'` and `if_take_valid = '0'`:** inject bubble (`v_out <= '0'`, `instr_out <= (others => '0')`) — covers boot cycles, structural conflict (`fetch_granted = 0`), HW drain, and Word-2 consumption (`id_consume_word2 = IF_ID.V AND id_w`).
-  3. **`if_id_en = '1'` and `if_take_valid = '1'`:** latch `instr_out <= instr_in`, `pc_out <= pc_in`, `v_out <= '1'`.
-  4. **`if_id_en = '0'`:** hold all fields unchanged.
+- **Priority at `rising_edge(clk)` (uniform reset: `rst` checked BEFORE `global_en`):**
+  1. **`rst = '1'`:** `v_out <= '0'`, `instr_out <= (others => '0')`, `pc_out <= (others => '0')`.
+  2. **Else when `global_en = '1'`:**
+     - **`flush_id = '1'`:** `v_out <= '0'`, `instr_out <= (others => '0')`.
+     - **`if_id_en = '1'` and `if_take_valid = '0'`:** inject bubble (`v_out <= '0'`, `instr_out <= (others => '0')`) — covers boot cycles, structural conflict (`fetch_granted = 0`), HW drain (`hw_draining` blocks **new Word-1 admission only**), and Word-2 consumption (`id_consume_word2 = IF_ID.V AND id_w`).
+     - **`if_id_en = '1'` and `if_take_valid = '1'`:** latch `instr_out <= instr_in`, `pc_out <= pc_in`, `v_out <= '1'`.
+     - **`if_id_en = '0'`:** hold all fields unchanged.
 
 ---
 
@@ -140,7 +145,7 @@ end case;
 | `hw_draining` | in | `std_logic` | — | From `hdu` |
 | `ex2_update_en` | in | `std_logic` | — | From `branch_unit` (`EX1_EX2.V & Br_c & (Jump_sel /= "11")`) |
 | `ex2_branch_taken` | in | `std_logic` | — | From `branch_unit` |
-| `pred_taken_id` | out | `std_logic` | `'0'` | To `id_ex1_reg` (always `'0'` when `DYNAMIC_PREDICT = false`) |
+| `pred_taken_id` | out | `std_logic` | `'0'` | Accepted early redirect (= `dyn_id_redirect`) → `id_ex1_reg` (`'0'` when static) |
 | `dyn_id_redirect` | out | `std_logic` | `'0'` | To `pc_mux` (always `'0'` when `DYNAMIC_PREDICT = false`) |
 
 ### Equations
@@ -161,8 +166,9 @@ end case;
     - `is_cond_br_id = '1'` when `id_opcode = OP_JZ or OP_JN or OP_JC` else `'0'`
     - `is_uncond_id  = '1'` when `id_opcode = OP_JMP or OP_CALL` else `'0'`
   - Prediction & early ID redirect (Word-2 `IF_BR_DST` is already on `q[11:0]`):
-    - `pred_taken_id   = is_uncond_id OR (is_cond_br_id AND cnt(1))`
-    - `dyn_id_redirect = id_valid AND fetch_granted AND if_id_en AND (NOT flush_id) AND (NOT hw_draining) AND pred_taken_id`
+    - `pred_intent     = is_uncond_id OR (is_cond_br_id AND cnt(1))`
+    - `dyn_id_redirect = id_valid AND fetch_granted AND if_id_en AND (NOT flush_id) AND (NOT hw_draining) AND pred_intent`
+    - `pred_taken_id   = dyn_id_redirect` *(carry only the **actually accepted** redirect into `ID/EX1` so `JMP`/`CALL` cannot skip EX2 correction if ID redirect was suppressed)*
 
 ---
 

@@ -11,19 +11,19 @@ entity stack_pointer is
         ex2_v         : in  std_logic;
         st_op         : in  std_logic;
         push_call_int : in  std_logic;
-        sp_out        : out std_logic_vector(31 downto 0);
-        sp_mem_addr   : out std_logic_vector(11 downto 0)
+        sp_out        : out word_type;
+        sp_mem_addr   : out addr_type
     );
 end entity stack_pointer;
 
 architecture rtl of stack_pointer is
-    signal sp_q      : std_logic_vector(31 downto 0);
-    signal sp_plus1  : std_logic_vector(31 downto 0);
+    signal sp_q      : word_type;
+    signal sp_plus1  : word_type;
 begin
     sp_plus1 <= std_logic_vector(unsigned(sp_q) + 1);
     -- Push writes at old SP; pop reads from SP + 1 before the edge.
-    sp_mem_addr <= sp_q(11 downto 0) when push_call_int = '1'
-                   else sp_plus1(11 downto 0);
+    sp_mem_addr <= sp_q(ADDR_W - 1 downto 0) when push_call_int = '1'
+                   else sp_plus1(ADDR_W - 1 downto 0);
     sp_out <= sp_q;
 
     sp_proc : process (clk, rst)

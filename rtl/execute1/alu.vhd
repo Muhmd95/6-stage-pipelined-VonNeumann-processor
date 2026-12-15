@@ -26,13 +26,15 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
+use work.config_pkg.all;
+use work.isa_pkg.all;
 
 entity alu is
     port (
-        alu_op : in  std_logic_vector(3 downto 0);
-        a      : in  std_logic_vector(31 downto 0);
-        b      : in  std_logic_vector(31 downto 0);
-        result : out std_logic_vector(31 downto 0);
+        alu_op : in  alu_op_type;
+        a      : in  word_type;
+        b      : in  word_type;
+        result : out word_type;
         z_out  : out std_logic;
         n_out  : out std_logic;
         c_out  : out std_logic
@@ -41,24 +43,13 @@ end entity alu;
 
 architecture rtl of alu is
 
-    constant ALU_ADD    : std_logic_vector(3 downto 0) := "0000";
-    constant ALU_SUB    : std_logic_vector(3 downto 0) := "0001";
-    constant ALU_AND    : std_logic_vector(3 downto 0) := "0010";
-    constant ALU_NOT    : std_logic_vector(3 downto 0) := "0011";
-    constant ALU_INC    : std_logic_vector(3 downto 0) := "0100";
-    constant ALU_PASS_B : std_logic_vector(3 downto 0) := "0101";
-    constant ALU_SHL    : std_logic_vector(3 downto 0) := "0110";
-    constant ALU_SHR    : std_logic_vector(3 downto 0) := "0111";
-    constant ALU_SETC   : std_logic_vector(3 downto 0) := "1001";
-    constant ALU_PASS_A : std_logic_vector(3 downto 0) := "1101";
-
 begin
 
     -- Explicit sensitivity list (no process(all)); every variable is defaulted
     -- before the case so no path can infer a latch.
     p_alu : process (a, b, alu_op)
         variable shamt : integer range 0 to 31;
-        variable r     : std_logic_vector(31 downto 0);
+        variable r     : word_type;
         variable c_int : std_logic;
         variable wide  : unsigned(32 downto 0);
     begin

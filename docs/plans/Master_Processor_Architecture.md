@@ -249,8 +249,8 @@ Switching between static and dynamic modes is controlled by a single top-level V
 - **When `DYNAMIC_PREDICT = false` (mandatory static build for Quartus ranking):**
   - `if DYNAMIC_PREDICT generate` omits the 2-bit counter, the `IF_BR_DST` fetch mux input, the `pred_taken` pipeline FFs, and the `PC + 2` recovery mux (**0 extra ALMs, 0 extra FFs**).
   - `EX1_EX2.pred_taken` is constant `'0'`, so `mispredict` collapses automatically to `EX1_EX2.V AND EX1_EX2.Br_c AND branch_taken`: taken `JZ`/`JN`/`JC` and unconditional `JMP`/`CALL` all redirect to `BR_DST` in EX2 and flush 3 younger slots.
-- **When `DYNAMIC_PREDICT = true` (dynamic bonus build):**
-  - Single global 2-bit saturating counter (`00` Strong NT, `01` Weak NT, `10` Weak T, `11` Strong T), trained in EX2 **only** on valid conditional branches (`Update_EN = EX1_EX2.V AND EX1_EX2.Br_c AND (Jump_sel /= "11")`).
+- **When `DYNAMIC_PREDICT = true` (dynamic prediction build — `rtl/fetch/dynamic_predictor.vhd` implemented & unit-verified):**
+  - Single global 2-bit saturating counter (`00` Strong NT, `01` Weak NT, `10` Weak T, `11` Strong T), initialized to **`01` (Weak Not Taken)** on asynchronous active-high `rst` (overrides `global_en`) and trained in EX2 **only** on valid conditional branches (`Update_EN = EX1_EX2.V AND EX1_EX2.Br_c AND (Jump_sel /= "11")`).
   - No BTB/target cache: when a branch/jump (`JZ/JN/JC/JMP/CALL`) is in ID with `fetch_granted = 1` and `IF_ID_EN = 1`, Word 2 on `q` supplies `IF_BR_DST` directly.
   - `pred_intent = counter_pred` for `JZ`/`JN`/`JC`, and `'1'` (unconditional) for `JMP`/`CALL` (without consulting or training the counter). `dyn_id_redirect` qualifies `pred_intent` with `id_valid AND fetch_granted AND if_id_en AND (NOT flush_id) AND (NOT hw_draining)`. Whenever `dyn_id_redirect = '1'`, ID redirects `next_pc <= IF_BR_DST` immediately, and **`pred_taken_id = dyn_id_redirect`** is what latches into `ID/EX1.pred_taken` (the *actually accepted* redirect, never raw predictor intent, so `JMP`/`CALL` cannot skip EX2 correction if ID redirect was suppressed).
   - In EX2, `JMP`/`CALL` evaluate `1 XOR 1 = 0` (no second flush; `CALL` still pushes `PC + 2` cleanly in EX2 while `M[target]` is only in ID), and conditional branches flush 3 slots only on true mispredictions.
@@ -298,7 +298,7 @@ Switching between static and dynamic modes is controlled by a single top-level V
 - **Incremental integration testbenches:** Run 3 focused boundary testbenches (`sim/tb/tb_if_id.vhd`, `sim/tb/tb_id_ex1_ex2.vhd`, `sim/tb/tb_ex2_mem_wb.vhd`) before `sim/tb/tb_processor_top.vhd`.
 - **Full static regression:** Simulate all 29 instructions, 2-word boundaries, out-of-range address assertions, all forwarding taps (incl. `R0`), load-use, EX2/IF collisions, `SWAP` (incl. `ADD R1; ADD R2; SWAP R1,R2` and `POP; SWAP`), `CALL`/`RET`, `INT 0/1`/`RTI`, HW interrupt during 2-word/branch/`RET`/`SW INT`, `HLT` with in-flight writes, and reset `PC ← M[0]` (including reset while halted).
 - **Assembler image formats:** `scripts/assemble.py` outputs **plain 4096-line `.hex`** (8 hex digits/line for ModelSim/GHDL `textio`) and **`.mif`** (for Quartus M10K init).
-- Test static build (`DYNAMIC_PREDICT = false`) first; optional dynamic build (`DYNAMIC_PREDICT = true`) is deferred until static passes.
+- Verify the static build (`DYNAMIC_PREDICT = false`, ranking baseline) end-to-end first, then verify the already-implemented dynamic build (`DYNAMIC_PREDICT = true`) on full-CPU tests including loop prediction/mispredict recovery.
 - Confirm in **Quartus Prime Lite 16.1.0.196** (`5CSEMA5F31C6`, default settings) Flow Summary: `Total block memory bits = 131,072` (non-zero M10K blocks), zero inferred latches, `.sof` generated, and clean ModelSim `.do` waveform (`R0`–`R7`, `PC`, `SP`, `CCR`, `clk`, `Rst`, `HWINT_IN`, `IN_Port`, `OUT_Port`).
 
 **Per-unit contracts under `docs/units/` (mapped 1-to-1 to `Folder_Architecture.md`):**

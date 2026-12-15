@@ -3,6 +3,7 @@ use ieee.std_logic_1164.all;
 use work.config_pkg.all;
 
 entity tb_processor_top is
+    generic (DYNAMIC_PREDICT : boolean := DYNAMIC_PREDICT_DEFAULT);
 end entity tb_processor_top;
 
 architecture sim of tb_processor_top is
@@ -16,7 +17,7 @@ architecture sim of tb_processor_top is
 begin
     clk <= not clk after 5 ns;
     dut : entity work.processor_top
-        generic map (DYNAMIC_PREDICT => false, INIT_FILE => "work/boot.hex")
+        generic map (DYNAMIC_PREDICT => DYNAMIC_PREDICT, INIT_FILE => "work/boot.hex")
         port map (
             clk => clk, rst => rst, hwint_in => hwint_in,
             in_port => in_port, out_port => out_port,

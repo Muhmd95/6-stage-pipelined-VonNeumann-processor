@@ -14,6 +14,8 @@
 - **Pipeline:** 6 stages — **IF → ID → EX1 → EX2 → MEM → WB** — separated by five pipeline registers (`IF/ID`, `ID/EX1`, `EX1/EX2`, `EX2/MEM`, `MEM/WB`).
 - **Word size & memory:** 32-bit instructions and data; single shared synchronous **4K × 32-bit** Von-Neumann M10K RAM (`4096 × 32 = 131,072` bits, 12-bit physical word address `[11:0]`).
 - **Address-range contract:** Every instruction fetch, vector (`M[0]`–`M[3]`), stack, or data access must resolve to word address `0..4095`. Out-of-range computed addresses are invalid program behavior (no architectural wraparound or trap hardware; assembler/testbench flags invalid constants and simulation asserts on invalid dynamic addresses).
+  - Validate the encoded contents of `M[0]..M[3]` regardless of their source. Stack updates must keep SP in range. Boot, interrupt vectors and RET require zero upper bits; only RTI permits flags in bits 31:29. Validate instruction extent, fall-through and saved return PCs on valid execution, not speculative fetch. A taken JMP at `0xFFE` and HLT at `0xFFF` are legal; CALL at `0xFFE` cannot save `PC+2`.
+- **Self-modifying code is unsupported.** A store updates RAM but does not invalidate or refetch instructions already prefetched or in flight.
 - **Instruction format:** 29 instructions. 18 are 1-word (32 bits); 11 are 2-word (Word 1 = instruction, Word 2 = full 32-bit immediate / signed offset / absolute jump target). Word 2 is never decoded as an opcode.
 - **Architectural state:**
   - **General-purpose registers:** `R0`–`R7` (eight 32-bit read/write registers; **`R0` is a normal general-purpose register, NOT hardwired zero**).
@@ -220,6 +222,7 @@ Priority order (nearest valid producer wins; no memory-to-memory forwarding):
 - **Structural Port Conflict:** Resolved automatically by `data_req` priority and `fetch_granted <= NOT data_req`.
 - **`LOAD_PC_MEM` Protection (`RET`, `RTI`, `INT µop2`):** While a valid `LOAD_PC_MEM` op is in ID, EX1, EX2, or MEM, suppress younger instructions (`FlushID` / hold fetch) through the MEM PC-load edge.
 - **`HLT` Protection:** Once a valid `HLT` enters ID, block younger instructions until `HLT` commits in WB and asserts `halted`.
+- **HLT versus HWINT (2026-12-16):** An admitted, unflushed HLT wins over a simultaneous or pending HW interrupt, including admission on the edge that starts DRAIN. Older work completes; HLT commits without an interrupt push or ISR entry. Only reset wakes the CPU and clears pending state. If DRAIN already blocks admission, the unfetched HLT waits until after service. A wrong-path HLT can still be flushed by an older redirect.
 
 ### 6.3 `SWAP` Control (1-FF Phase + Selective ALU-to-ALU Inhibit)
 
@@ -298,6 +301,7 @@ Switching between static and dynamic modes is controlled by a single top-level V
 - **Incremental integration testbenches:** Run 3 focused boundary testbenches (`sim/tb/tb_if_id.vhd`, `sim/tb/tb_id_ex1_ex2.vhd`, `sim/tb/tb_ex2_mem_wb.vhd`) before `sim/tb/tb_processor_top.vhd`.
 - **Full static regression:** Simulate all 29 instructions, 2-word boundaries, out-of-range address assertions, all forwarding taps (incl. `R0`), load-use, EX2/IF collisions, `SWAP` (incl. `ADD R1; ADD R2; SWAP R1,R2` and `POP; SWAP`), `CALL`/`RET`, `INT 0/1`/`RTI`, HW interrupt during 2-word/branch/`RET`/`SW INT`, `HLT` with in-flight writes, and reset `PC ← M[0]` (including reset while halted).
 - **Assembler image formats:** `scripts/assemble.py` outputs **plain 4096-line `.hex`** (8 hex digits/line for ModelSim/GHDL `textio`) and **`.mif`** (for Quartus M10K init).
+- **Integration generics:** `de1soc_top` and CPU benches expose `DYNAMIC_PREDICT : boolean := DYNAMIC_PREDICT_DEFAULT`. The board passes through `INIT_FILE : string := "program.mif"`; override it with a plain `.hex` for simulation.
 - Verify the static build (`DYNAMIC_PREDICT = false`, ranking baseline) end-to-end first, then verify the already-implemented dynamic build (`DYNAMIC_PREDICT = true`) on full-CPU tests including loop prediction/mispredict recovery.
 - Confirm in **Quartus Prime Lite 16.1.0.196** (`5CSEMA5F31C6`, default settings) Flow Summary: `Total block memory bits = 131,072` (non-zero M10K blocks), zero inferred latches, `.sof` generated, and clean ModelSim `.do` waveform (`R0`–`R7`, `PC`, `SP`, `CCR`, `clk`, `Rst`, `HWINT_IN`, `IN_Port`, `OUT_Port`).
 

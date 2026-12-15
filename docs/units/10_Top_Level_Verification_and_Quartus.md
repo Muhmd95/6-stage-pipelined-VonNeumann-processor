@@ -66,7 +66,7 @@
 
 ## 2. `board/de1soc_top.vhd` — DE1-SoC (`5CSEMA5F31C6`) Wrapper
 
-- For **Quartus ranking compilation**, set `processor_top` (or a minimal `de1soc_top` binding `clk`, `rst`, `hwint_in`, `in_port`, `out_port` to DE1-SoC pins / virtual pins) as Top-Level Entity targeting **Cyclone V `5CSEMA5F31C6`**.
+- For **Quartus ranking compilation**, use `de1soc_top` targeting **Cyclone V `5CSEMA5F31C6`**. Defaults are `DYNAMIC_PREDICT_DEFAULT` (`false`) and `INIT_FILE="program.mif"`. The board passes both generics to `processor_top`. In ModelSim override `INIT_FILE` with a plain word image, e.g. `-gINIT_FILE=work/boot.hex`.
 - **Important:** Do **not** route all `r0_dbg..r7_dbg`, `pc_dbg`, `sp_dbg` (324 bits!) to physical FPGA pins in Quartus (that exceeds device I/O pins and blocks `.sof` generation!). Leave debug outputs `open` in `de1soc_top.vhd` or wrap them in a simulation-only top/wrapper; Quartus still keeps all architectural registers because `out_port` depends on them!
 
 ---
@@ -113,40 +113,24 @@ Show **ONLY** the main signals cleanly in `processor_top.do`:
   - Screenshot saved for static build (and dynamic build if different).
 - [ ] Phase 2 Report includes: (1) design changes since Phase 1 with justifications (`rising-edge` M10K + `next_pc`/`EX2` bypass, 4-bit `Alu_Op`, 1-FF `SWAP` + `swap_fwd_inhibit`, `R0` GP, `HLT` in WB, `CALL` `PC+2`, 32-bit Word 2), and (2) pipeline hazards & measured penalties.
 
-### Member 4 integration checkpoint (2026-12-15; local `member4/ex2-integration`)
+### Member 4 integration checkpoint (2026-12-16; local `member4/ex2-integration`)
 
 `rtl/top/processor_top.vhd` connects all 19 existing sub-entities plus the RAM wrapper inside `memory_stage` (one shared port). EX2 drives the RAM request before edge E; `EX2/MEM` carries controls for the response consumed at E+1. The HDU alone drives `pc_en`; Word-2 Cargo is not blocked by `hw_draining`. Debug outputs and `sim/wave/processor_top.do` expose the required architectural signals.
 
-Reproduce the focused whole-CPU programs from the repository root:
+Reproduce the regression from the repository root with Python 3 and ModelSim (`vlib`, `vcom`, `vsim`) on PATH:
 
 ```text
-python3 scripts/assemble.py sim/programs/asm/01_boot_and_one_op.asm --hex work/boot.hex --mif work/boot.mif
-python3 scripts/assemble.py sim/programs/asm/02_two_op_and_imm.asm --hex work/alu.hex --mif work/alu.mif
-python3 scripts/assemble.py sim/programs/asm/03_forwarding_and_mem.asm --hex work/memory.hex --mif work/memory.mif
-python3 scripts/assemble.py sim/programs/asm/04_branch_call_ret.asm --hex work/branches.hex --mif work/branches.mif
-python3 scripts/assemble.py sim/programs/asm/06_interrupts_rti.asm --hex work/control.hex --mif work/control.mif
-python3 scripts/assemble.py sim/programs/asm/06_hw_interrupt.asm --hex work/hwint.hex --mif work/hwint.mif
-python3 scripts/assemble.py sim/programs/asm/01_boot_and_one_op.asm --hex work/boot.hex --mif quartus/program.mif
 python3 scripts/test_assemble.py
-vlib work
-vcom -93 rtl/pkg/config_pkg.vhd rtl/pkg/isa_pkg.vhd
-Get-ChildItem rtl -Recurse -Filter *.vhd | Where-Object { $_.FullName -notmatch '\\pkg\\|\\top\\' } | Sort-Object FullName | ForEach-Object { vcom -93 $_.FullName }
-vcom -93 rtl/top/processor_top.vhd
-vcom -93 board/de1soc_top.vhd sim/tb/tb_ex2_units.vhd sim/tb/tb_processor_top.vhd sim/tb/tb_processor_alu.vhd sim/tb/tb_processor_memory.vhd sim/tb/tb_processor_branches.vhd sim/tb/tb_processor_control.vhd sim/tb/tb_processor_hwint.vhd
-vsim -c -do "run 4000 ns; quit -f" work.tb_processor_top
-vsim -c -do "run 4000 ns; quit -f" work.tb_processor_alu
-vsim -c -do "run 4000 ns; quit -f" work.tb_processor_memory
-vsim -c -do "run 4000 ns; quit -f" work.tb_processor_branches
-vsim -c -do "run 4000 ns; quit -f" work.tb_processor_control
-vsim -c -do "run 4000 ns; quit -f" work.tb_processor_hwint
-vsim -c -gTEST_DYNAMIC=true -do "run 4000 ns; quit -f" work.tb_processor_control
+python3 -B scripts/run_modelsim.py
 ```
 
-Assemble with Python in WSL (or an equivalent installed Python), then run the `vlib`/`vcom`/`vsim` lines in Windows PowerShell with ModelSim on `PATH`; abort on a nonzero command exit. Generated `work/` files are ignored. A final `PASS` assertion is required for each test.
+The runner prints a fresh scratch directory containing the library, images and transcripts. It uses the QSF source order, compiles all benches with `vcom -93`, then runs static before dynamic. From that directory, rerun a CPU bench with e.g. `vsim -c -gDYNAMIC_PREDICT=true work.tb_processor_control -do "run 4 us; quit -force"`. All CPU and boundary benches use the same override. Unit benches without a mode generic are mode-independent or exercise both configurations internally.
 
-Observed on ModelSim Intel FPGA Edition 2020.1 (`vcom -93`): all source/testbench compilations had **0 errors / 0 compiler warnings**. Static `tb_ex2_units`, `tb_processor_top` (reset/HLT), `tb_processor_alu` (ALU and JC), `tb_processor_memory` (R0, forwarding, RAM, stack, SWAP, JN, IN/OUT), `tb_processor_branches` (NOP/JZ/JMP), `tb_processor_control` (CALL/RET, both SW INT vectors/RTI) and `tb_processor_hwint` (drain/RTI) all printed `PASS`; the dynamic-generic control run also printed `PASS`. The set exercises each of the 29 decoded forms in at least one directed program; it does **not** exhaust hazard permutations or adversarial interrupt timing. Assembler regression: 74 checks passed. Each whole-CPU run emitted five time-zero `NUMERIC_STD.TO_INTEGER` metavalue warnings before asynchronous reset settled; investigate these before signing off a warning-clean regression. The three prescribed boundary testbenches are not yet in place. The clean waveform script was loaded in batch mode without signal-path errors but has not yet been checked visually in the GUI. Physical board pins/reset conditioning are unassigned.
+Observed on ModelSim Intel FPGA Edition 2020.1: **54 VHDL files, 0 compiler errors/warnings**, 85 assembler checks, eight assembled programs. Per mode, 18 focused, three boundary and eight CPU benches passed with zero errors/warnings. `tb_processor_hwint` checks normal service and the admitted-HLT priority from Master §6.2. `tb_processor_predictor` distinguishes cold and trained fetches and checks recovery to `0x016` on loop exit.
 
-**20.1-only physical build evidence:** `cd quartus` then `C:\intelFPGA_lite\20.1\quartus\bin64\quartus_sh.exe --flow compile F26_Processor` completed on 2026-12-15 (Quartus Prime Lite 20.1.1 Build 720, device `5CSEMA5F31C6`, static top `de1soc_top`): **0 errors, 10 warnings**; `quartus/F26_Processor.flow.rpt` reports **729 ALMs, 734 registers, 131,072 block memory bits**. `quartus/F26_Processor.sof` was generated locally (ignored; regenerate from sources). The fitter reported **67/67 pins without exact locations**; STA reported the design **not fully constrained** for setup or hold, despite reported worst setup slack **4.981 ns** and hold slack **0.128 ns** over its analyzed corners. RAM was inferred as an M10K `altsyncram` in internal dual-port mode, with the RTL exposing **one logically arbitrated address/data port**; do not equate primitive mode with a second architectural CPU memory port. The logical board wrapper has no physical pin/conditioning contract; no hardware operation is claimed. **Required Quartus Lite 16.1.0.196 gate is still unverified** and these 20.1 figures cannot replace it.
+The board runs four valid HEX images per mode (including packed RTI and legal redirects at the RAM boundary), checking OUT and halt. Fifteen negative cases per mode require exactly one matching address assertion and zero warnings. The full-stack case forces SP to zero to avoid overwriting the executing program. These cases are directed, not exhaustive. The waveform script was previously loaded in batch mode; GUI inspection remains unverified.
+
+**Static fit, Quartus Prime Lite 20.1.1 Build 720:** In a scratch copy of `quartus/` with sibling `board/` and `rtl/`, run `quartus_map`, `quartus_fit`, `quartus_sta`, then `quartus_asm`, each with `F26_Processor -c F26_Processor`. On `5CSEMA5F31C6` these completed with **0 errors, 10 warnings** and generated `F26_Processor.sof`. Flow Summary: **729 ALMs, 734 registers, 131,072 block memory bits** (16 M10Ks, one logically arbitrated CPU port). TimeQuest `get_register_info -is_latch` found zero latches. Worst analyzed setup/hold slack: **4.981/0.128 ns**. All 67 pins lack exact assignments; external timing, physical operation and the required Quartus Lite 16.1.0.196 gate remain unverified.
 
 ---
 

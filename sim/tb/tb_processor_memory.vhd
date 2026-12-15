@@ -3,6 +3,7 @@ use ieee.std_logic_1164.all;
 use work.config_pkg.all;
 
 entity tb_processor_memory is
+    generic (DYNAMIC_PREDICT : boolean := DYNAMIC_PREDICT_DEFAULT);
 end entity tb_processor_memory;
 
 architecture sim of tb_processor_memory is
@@ -14,7 +15,7 @@ architecture sim of tb_processor_memory is
 begin
     clk <= not clk after 5 ns;
     dut : entity work.processor_top
-        generic map (DYNAMIC_PREDICT => false, INIT_FILE => "work/memory.hex")
+        generic map (DYNAMIC_PREDICT => DYNAMIC_PREDICT, INIT_FILE => "work/memory.hex")
         port map (clk => clk, rst => rst, hwint_in => '0',
                   in_port => x"12345678", out_port => out_port,
                   pc_dbg => pc_dbg, sp_dbg => sp_dbg, ccr_dbg => ccr_dbg,
@@ -44,7 +45,7 @@ begin
                r6 = x"12345678" and r7 = x"00000000" and
                sp_dbg = x"00000FFF" and ccr_dbg = "0100"
             report "memory/stack/SWAP/branch/IN final state incorrect" severity failure;
-        report "PASS tb_processor_memory static program" severity note;
+        report "PASS tb_processor_memory" severity note;
         wait;
     end process test_proc;
 end architecture sim;

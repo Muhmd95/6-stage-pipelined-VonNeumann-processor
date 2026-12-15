@@ -3,7 +3,7 @@ use ieee.std_logic_1164.all;
 use work.config_pkg.all;
 
 entity tb_processor_control is
-    generic (TEST_DYNAMIC : boolean := false);
+    generic (DYNAMIC_PREDICT : boolean := DYNAMIC_PREDICT_DEFAULT);
 end entity tb_processor_control;
 
 architecture sim of tb_processor_control is
@@ -15,7 +15,7 @@ architecture sim of tb_processor_control is
 begin
     clk <= not clk after 5 ns;
     dut : entity work.processor_top
-        generic map (DYNAMIC_PREDICT => TEST_DYNAMIC, INIT_FILE => "work/control.hex")
+        generic map (DYNAMIC_PREDICT => DYNAMIC_PREDICT, INIT_FILE => "work/control.hex")
         port map (clk => clk, rst => rst, hwint_in => '0',
                   in_port => x"00000000", out_port => out_port,
                   pc_dbg => pc_dbg, sp_dbg => sp_dbg, ccr_dbg => ccr_dbg,

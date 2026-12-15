@@ -115,12 +115,9 @@ the `global_en` branch (a frozen machine needs no flush). Pinned by `tb_ccr` sce
 
 ### Generic & Control Ports
 
-- Generic: `WIDTH : integer := 133`  *(no `DYNAMIC_PREDICT` data path is instantiated until the optional predictor is approved; a `pred_taken` bit would make it 134)*
-- Controls: `clk`, `rst`, `global_en`, `flush_e2` (from `hdu`, clears `v` and side-effect controls on EX2 redirect/mispredict). Never stalls!
-- Data: `d_in : in std_logic_vector(WIDTH-1 downto 0)`, `q : out std_logic_vector(WIDTH-1 downto 0)`.
-  The register is a **flat word** so that `processor_top.vhd` wires slices, not 30 named signals.
-
-Both `rst` and `flush_e2` assign `q <= (others => '0')`, which clears `v` **and** every side-effect control in one statement. `rst` is tested **before** `global_en` (see §2 "Reset ordering"), so a reset pressed while halted clears the whole word; `flush_e2` remains inside the `global_en` branch.
+- Generic: `DYNAMIC_PREDICT : boolean := DYNAMIC_PREDICT_DEFAULT`.
+- Each field below has a named `_in` and `_out` port (for example `r1_fwd_in` → `r1_fwd_out`, `alu_out_in` → `alu_out_out`). The widths are logical storage totals, not a packed interface or a fitted register count.
+- Asynchronous active-high `rst` clears every field even while halted. At `rising_edge(clk)`, `global_en='0'` holds state; otherwise `flush_e2='1'` clears every field, including valid and side effects, and an ordinary edge captures all inputs. There is no local stall.
 
 ### Exact Field Map (Total = 133 FFs static / 134 FFs dynamic)
 
@@ -137,38 +134,10 @@ Both `rst` and `flush_e2` assign `q <= (others => '0')`, which clears `v` **and*
 | **Valid** | `v` | 1 | `id_ex1_reg.v_out` (cleared to `'0'` on `rst` or `flush_e2`) |
 | **Predictor** | `pred_taken` *(only if `DYNAMIC_PREDICT`)* | 0 / 1 | `id_ex1_reg.pred_taken_out` |
 
-### Frozen bit positions (`q(132 downto 0)`)
-
-| Bits | Field | Bits | Bits | Field | Bits |
-|---|---|---|---:|---|---:|
-| 132 | `v` | 1 | 18 | `is_hlt` | 1 |
-| 131:130 | `int_op` | 2 | 17:16 | `jump_sel` | 2 |
-| 129:127 | `rdst` | 3 | 15 | `br_c` | 1 |
-| 126:95 | `alu_out` | 32 | 14:13 | `mem_addr_sel` | 2 |
-| 94:63 | `r2_fwd` | 32 | 12:11 | `mem_data_sel` | 2 |
-| 62:31 | `r1_fwd` | 32 | 10 | `st_op` | 1 |
-| 30:19 | `pc` | 12 | 9 | `push_call_int` | 1 |
-| | | | 8 | `is_call` | 1 |
-| | | | 7 | `is_ret` | 1 |
-| | | | 6 | `is_rti` | 1 |
-| | | | 5 | `mem_read` | 1 |
-| | | | 4 | `mem_write` | 1 |
-| | | | 3 | `out_en` | 1 |
-| | | | 2 | `load_pc_mem` | 1 |
-| | | | 1 | `mem_to_reg` | 1 |
-| | | | 0 | `reg_write` (raw, from `id_ex1_reg`) | 1 |
-
-Bit 0 is the raw `RegWrite` out of `id_ex1_reg`. `R0` is a normal read/write
-general-purpose register (Unit 03, master plan §1), so there is **no R0 gate** anywhere in this
-path: a write aimed at R0 proceeds, and R0 producers forward, exactly like any other register.
-(A `regwrite_eff` gate here was briefly specified and reverted 2026-12-12 at the user's decision;
-see `decisions.md` C1.)
-
-**Dynamic build (when/if approved):** `pred_taken` is appended at **bit 133** and
-`WIDTH` becomes 134. No existing field moves, so every slice above stays valid;
-only `q(133)` is added. `rst`/`flush_e2` already assign `(others => '0')`, so the
-new bit clears with the rest. Enabling the generic must not renumber bits 132..0,
-or Agent 4's top-level slices break silently.
+`reg_write_in` receives the raw ID/EX1 write control, including writes to R0.
+`pred_taken_in` defaults to `'0'`. In static mode `pred_taken_out` is tied low;
+dynamic mode registers the accepted prediction with the same reset, enable and
+flush priority as `v_out`. The one-hot test's packing is private to the testbench.
 
 ---
 

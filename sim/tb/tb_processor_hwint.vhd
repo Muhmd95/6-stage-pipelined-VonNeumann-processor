@@ -3,6 +3,7 @@ use ieee.std_logic_1164.all;
 use work.config_pkg.all;
 
 entity tb_processor_hwint is
+    generic (DYNAMIC_PREDICT : boolean := DYNAMIC_PREDICT_DEFAULT);
 end entity tb_processor_hwint;
 
 architecture sim of tb_processor_hwint is
@@ -15,7 +16,7 @@ architecture sim of tb_processor_hwint is
 begin
     clk <= not clk after 5 ns;
     dut : entity work.processor_top
-        generic map (DYNAMIC_PREDICT => false, INIT_FILE => "work/hwint.hex")
+        generic map (DYNAMIC_PREDICT => DYNAMIC_PREDICT, INIT_FILE => "work/hwint.hex")
         port map (clk => clk, rst => rst, hwint_in => hwint,
                   in_port => x"00000000", out_port => out_port,
                   pc_dbg => pc_dbg, sp_dbg => sp_dbg, ccr_dbg => ccr_dbg,
@@ -58,7 +59,30 @@ begin
                r5 = x"00000005" and sp_dbg = x"00000FFF" and
                ccr_dbg = "0000"
             report "HW interrupt drain/stack/flag restoration incorrect" severity failure;
-        report "PASS tb_processor_hwint static drain/RTI" severity note;
+        -- Reboot and sample HWINT as OUT enters ID and HLT is on RAM q.
+        -- HLT enters IF/ID on the edge that starts drain and wins.
+        rst <= '1';
+        wait until falling_edge(clk);
+        rst <= '0';
+        wait until pc_dbg = x"00000017" for 300 ns;
+        assert pc_dbg = x"00000017" report "OUT fetch timeout" severity failure;
+        hwint <= '1';
+        wait until rising_edge(clk);
+        hwint <= '0';
+        for cycle in 1 to 25 loop
+            wait until rising_edge(clk);
+            wait for 1 ns;
+            if cycle = 12 then
+                hwint <= '1'; -- A second pulse while halted cannot wake the CPU.
+            elsif cycle = 13 then
+                hwint <= '0';
+            end if;
+            assert sp_dbg = SP_INIT and r5 = x"00000000"
+                report "HWINT serviced despite admitted HLT" severity failure;
+        end loop;
+        assert out_port = x"00000004" and pc_dbg = x"00000019"
+            report "HLT failed to drain OUT and stop fetch" severity failure;
+        report "PASS tb_processor_hwint drain/RTI and HLT priority" severity note;
         wait;
     end process test_proc;
 end architecture sim;

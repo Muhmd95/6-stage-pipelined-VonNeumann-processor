@@ -2,6 +2,12 @@
 
 **Single Source of Truth:** `docs/plans/Master_Processor_Architecture.md`. Any major architectural or shared-interface change must be recorded in the Master spec first and mirrored here and in root `AGENTS.md` so all four owners stay synchronized.
 
+## 2026-12-16 — Integration review `18e1d41` (user decision)
+
+- Master §§1, 6.2, 8: an admitted, unflushed HLT wins even if HW drain starts on its admission edge. No interrupt service before reset; retain the existing HDU/WB logic. Stores do not invalidate prefetched instructions; self-modifying code is unsupported.
+- Validate vectors, operand separators and CALL return addresses in the assembler. Check full addresses, SP updates, RTI reserved bits and executed fall-through in simulation only. Keep the named EX1/EX2 interface (Master §5.2 supersedes Unit 06's old flat map).
+- Board and CPU benches share `DYNAMIC_PREDICT` (static default); board `INIT_FILE` defaults to `program.mif`, with plain HEX for simulation. Propagate to the integration suite and Unit 10. Physical constraints and area work are deferred.
+
 ## 2026-12-15 — Workflow decision (user request)
 
 - Before implementation read root/kit instructions, `WORKPLAN.md`, the course PDF, the Master, relevant unit briefs, project configuration, dated decisions, naming rules and role; inspect branch/status and actual teammate progress.

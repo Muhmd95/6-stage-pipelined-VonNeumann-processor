@@ -5,6 +5,10 @@ use ieee.std_logic_1164.all;
 use work.config_pkg.all;
 
 entity de1soc_top is
+    generic (
+        DYNAMIC_PREDICT : boolean := DYNAMIC_PREDICT_DEFAULT;
+        INIT_FILE       : string := "program.mif"
+    );
     port (
         clk      : in  std_logic;
         rst      : in  std_logic;
@@ -17,7 +21,7 @@ end entity de1soc_top;
 architecture rtl of de1soc_top is
 begin
     cpu_inst : entity work.processor_top
-        generic map (DYNAMIC_PREDICT => false, INIT_FILE => "program.mif")
+        generic map (DYNAMIC_PREDICT => DYNAMIC_PREDICT, INIT_FILE => INIT_FILE)
         port map (
             clk => clk, rst => rst, hwint_in => hwint_in,
             in_port => in_port, out_port => out_port,

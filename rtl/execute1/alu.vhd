@@ -56,7 +56,16 @@ begin
         r     := (others => '0');
         c_int := '0';
         wide  := (others => '0');
-        shamt := to_integer(unsigned(b(4 downto 0)));
+        -- Allow reset to settle; keep numeric_std diagnostics after startup.
+        -- synthesis translate_off
+        if now = 0 ns and is_x(b(4 downto 0)) then
+            shamt := 0;
+        else
+        -- synthesis translate_on
+            shamt := to_integer(unsigned(b(4 downto 0)));
+        -- synthesis translate_off
+        end if;
+        -- synthesis translate_on
 
         case alu_op is
 

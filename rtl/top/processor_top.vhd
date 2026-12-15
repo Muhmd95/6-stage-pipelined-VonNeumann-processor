@@ -327,14 +327,53 @@ begin
         ccr_z & ccr_n & ccr_c & (16 downto 0 => '0') & pc_add when others;
     -- synthesis translate_off
     address_check : process (clk)
+        -- All two-word instructions select the immediate in EX1. Delay
+        -- this bit with EX1/EX2; e2_v discards bubbles and flushed work.
+        variable words_v : natural range 1 to 2 := 1;
+        variable pc_v : natural;
     begin
-        if rising_edge(clk) then
-            if rst = '0' and global_en = '1' and e2_v = '1' and
-               (e2_br_c = '1' or
-               ((e2_mem_read = '1' or e2_mem_write = '1') and
-                e2_addr_sel = MADDR_ALU)) then
-                assert e2_sum(31 downto ADDR_W) = (31 downto ADDR_W => '0')
-                    report "EX2 computed address outside 0..4095" severity failure;
+        if rising_edge(clk) and rst = '0' and global_en = '1' then
+            if boot_st = BOOT_WAIT_Q or load_pc_valid = '1' then
+                if load_pc_valid = '1' and mem_is_rti = '1' then
+                    assert ram_q(28 downto ADDR_W) = (28 downto ADDR_W => '0')
+                        report "RTI reserved PC bits are nonzero" severity failure;
+                else
+                    assert ram_q(31 downto ADDR_W) = (31 downto ADDR_W => '0')
+                        report "RET or vector PC outside 0..4095" severity failure;
+                end if;
+            end if;
+
+            if e2_v = '1' then
+                if e2_br_c = '1' or (e2_addr_sel = MADDR_ALU and
+                   (e2_mem_read = '1' or e2_mem_write = '1')) then
+                    assert e2_sum(31 downto ADDR_W) = (31 downto ADDR_W => '0')
+                        report "EX2 computed address outside 0..4095" severity failure;
+                end if;
+                if e2_st_op = '1' then
+                    if e2_push_call_int = '1' then
+                        assert unsigned(sp_value) > 0 and unsigned(sp_value) < RAM_DEPTH
+                            report "Stack overflow on push" severity failure;
+                    else
+                        assert unsigned(sp_value) < RAM_DEPTH - 1
+                            report "Stack underflow on pop" severity failure;
+                    end if;
+                end if;
+
+                -- Resolve the architectural successor, not the speculative
+                -- fetch PC. CALL and SW INT also need a valid saved PC.
+                pc_v := to_integer(unsigned(e2_pc));
+                assert pc_v + words_v <= RAM_DEPTH
+                    report "Instruction payload outside 0..4095" severity failure;
+                if e2_hlt = '0' and e2_load_pc = '0' and e2_int_op /= INT_HW and
+                   (branch_taken = '0' or e2_is_call = '1') then
+                    assert pc_v + words_v < RAM_DEPTH
+                        report "Sequential PC outside 0..4095" severity failure;
+                end if;
+            end if;
+            if e1_alu_src_b = '1' then
+                words_v := 2;
+            else
+                words_v := 1;
             end if;
         end if;
     end process address_check;

@@ -1,0 +1,3 @@
+# No physical pin locations are asserted here: the logical 32-bit IN/OUT
+# interface is not a verified DE1-SoC switch/LED pin mapping. Review the
+# target board schematics and assign/condition physical ports before hardware.

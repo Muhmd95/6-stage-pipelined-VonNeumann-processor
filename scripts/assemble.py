@@ -197,11 +197,14 @@ def parse_raw_word(token: str, labels: Dict[str, int], addr: int, line_no: int) 
     return val & 0xFFFFFFFF
 
 
-def split_operands(operand_str: str) -> List[str]:
+def split_operands(operand_str: str, line_no: int) -> List[str]:
     """Split comma-separated operands cleanly."""
     if not operand_str.strip():
         return []
-    return [tok.strip() for tok in operand_str.split(",") if tok.strip() != ""]
+    operands = [tok.strip() for tok in operand_str.split(",")]
+    if "" in operands:
+        raise AssemblerError(f"Line {line_no}: Empty operand between or beside commas")
+    return operands
 
 
 def expect_op_count(ops: List[str], expected: int, mnemonic: str, line_no: int) -> None:
@@ -231,7 +234,7 @@ def assemble_instruction(
 ) -> List[int]:
     """Encode a single instruction into 1 or 2 32-bit machine words."""
     mn = mnemonic.upper()
-    ops = split_operands(operand_str)
+    ops = split_operands(operand_str, line_no)
 
     # Zero-operand instructions
     if mn == "NOP":
@@ -429,6 +432,8 @@ def assemble_source(source: str) -> Tuple[List[int], List[Tuple[int, int, str]]]
                 raise AssemblerError(
                     f"Line {line_no}: Instruction '{head_u}' at 0x{pc:03X} overflows 4K RAM"
                 )
+            if head_u == "CALL" and pc + word_count > MAX_ADDR:
+                raise AssemblerError(f"Line {line_no}: CALL return address exceeds 0xFFF")
             parsed_items.append((line_no, pc, "INSTR", head_u, rest))
             pc += word_count
             continue
@@ -458,6 +463,8 @@ def assemble_source(source: str) -> Tuple[List[int], List[Tuple[int, int, str]]]
 
         for offset, word in enumerate(words):
             w_addr = addr + offset
+            if w_addr <= 3 and word > MAX_ADDR:
+                raise AssemblerError(f"Line {line_no}: Encoded vector M[{w_addr}] exceeds 0xFFF")
             if w_addr in written:
                 raise AssemblerError(
                     f"Line {line_no}: Address collision at 0x{w_addr:03X} "

@@ -66,7 +66,7 @@
 
 ## 2. `board/de1soc_top.vhd` — DE1-SoC (`5CSEMA5F31C6`) Wrapper
 
-- For **Quartus ranking compilation**, set `processor_top` (or a minimal `de1soc_top` binding `clk`, `rst`, `hwint_in`, `in_port`, `out_port` to DE1-SoC pins / virtual pins) as Top-Level Entity targeting **Cyclone V `5CSEMA5F31C6`**.
+- For **Quartus ranking compilation**, use `de1soc_top` targeting **Cyclone V `5CSEMA5F31C6`**. Defaults are `DYNAMIC_PREDICT_DEFAULT` (`false`) and `INIT_FILE="program.mif"`. The board passes both generics to `processor_top`. In ModelSim override `INIT_FILE` with a plain word image, e.g. `-gINIT_FILE=work/boot.hex`.
 - **Important:** Do **not** route all `r0_dbg..r7_dbg`, `pc_dbg`, `sp_dbg` (324 bits!) to physical FPGA pins in Quartus (that exceeds device I/O pins and blocks `.sof` generation!). Leave debug outputs `open` in `de1soc_top.vhd` or wrap them in a simulation-only top/wrapper; Quartus still keeps all architectural registers because `out_port` depends on them!
 
 ---
@@ -112,6 +112,25 @@ Show **ONLY** the main signals cleanly in `processor_top.do`:
   - Zero inferred latch warnings in Synthesis report.
   - Screenshot saved for static build (and dynamic build if different).
 - [ ] Phase 2 Report includes: (1) design changes since Phase 1 with justifications (`rising-edge` M10K + `next_pc`/`EX2` bypass, 4-bit `Alu_Op`, 1-FF `SWAP` + `swap_fwd_inhibit`, `R0` GP, `HLT` in WB, `CALL` `PC+2`, 32-bit Word 2), and (2) pipeline hazards & measured penalties.
+
+### Member 4 integration checkpoint (2026-12-16; local `member4/ex2-integration`)
+
+`rtl/top/processor_top.vhd` connects all 19 existing sub-entities plus the RAM wrapper inside `memory_stage` (one shared port). EX2 drives the RAM request before edge E; `EX2/MEM` carries controls for the response consumed at E+1. The HDU alone drives `pc_en`; Word-2 Cargo is not blocked by `hw_draining`. Debug outputs and `sim/wave/processor_top.do` expose the required architectural signals.
+
+Reproduce the regression from the repository root with Python 3 and ModelSim (`vlib`, `vcom`, `vsim`) on PATH:
+
+```text
+python3 scripts/test_assemble.py
+python3 -B scripts/run_modelsim.py
+```
+
+The runner prints a fresh scratch directory containing the library, images and transcripts. It uses the QSF source order, compiles all benches with `vcom -93`, then runs static before dynamic. From that directory, rerun a CPU bench with e.g. `vsim -c -gDYNAMIC_PREDICT=true work.tb_processor_control -do "run 4 us; quit -force"`. All CPU and boundary benches use the same override. Unit benches without a mode generic are mode-independent or exercise both configurations internally.
+
+Observed on ModelSim Intel FPGA Edition 2020.1: **54 VHDL files, 0 compiler errors/warnings**, 85 assembler checks, eight assembled programs. Per mode, 18 focused, three boundary and eight CPU benches passed with zero errors/warnings. `tb_processor_hwint` checks normal service and the admitted-HLT priority from Master §6.2. `tb_processor_predictor` distinguishes cold and trained fetches and checks recovery to `0x016` on loop exit.
+
+The board runs four valid HEX images per mode (including packed RTI and legal redirects at the RAM boundary), checking OUT and halt. Fifteen negative cases per mode require exactly one matching address assertion and zero warnings. The full-stack case forces SP to zero to avoid overwriting the executing program. These cases are directed, not exhaustive. The waveform script was previously loaded in batch mode; GUI inspection remains unverified.
+
+**Static fit, Quartus Prime Lite 20.1.1 Build 720:** In a scratch copy of `quartus/` with sibling `board/` and `rtl/`, run `quartus_map`, `quartus_fit`, `quartus_sta`, then `quartus_asm`, each with `F26_Processor -c F26_Processor`. On `5CSEMA5F31C6` these completed with **0 errors, 10 warnings** and generated `F26_Processor.sof`. Flow Summary: **729 ALMs, 734 registers, 131,072 block memory bits** (16 M10Ks, one logically arbitrated CPU port). TimeQuest `get_register_info -is_latch` found zero latches. Worst analyzed setup/hold slack: **4.981/0.128 ns**. All 67 pins lack exact assignments; external timing, physical operation and the required Quartus Lite 16.1.0.196 gate remain unverified.
 
 ---
 

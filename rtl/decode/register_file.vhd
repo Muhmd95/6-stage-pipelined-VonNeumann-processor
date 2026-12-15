@@ -58,8 +58,16 @@ begin
     end process rf_write_proc;
 
     -- Combinational read ports (second half of cycle sees newly written WB data)
-    r1_data <= regs_q(to_integer(unsigned(rsrc1_addr)));
-    r2_data <= regs_q(to_integer(unsigned(rsrc2_addr)));
+    r1_data <=
+        -- synthesis translate_off
+        (others => 'X') when now = 0 ns and is_x(rsrc1_addr) else
+        -- synthesis translate_on
+        regs_q(to_integer(unsigned(rsrc1_addr)));
+    r2_data <=
+        -- synthesis translate_off
+        (others => 'X') when now = 0 ns and is_x(rsrc2_addr) else
+        -- synthesis translate_on
+        regs_q(to_integer(unsigned(rsrc2_addr)));
 
     -- Direct debug visibility for ModelSim waveform (left open in de1soc_top)
     r0_dbg <= regs_q(0);

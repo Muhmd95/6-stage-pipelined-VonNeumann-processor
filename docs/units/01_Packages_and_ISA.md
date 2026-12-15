@@ -110,6 +110,8 @@
 
 ## 3. `scripts/assemble.py` — Assembler Contract
 
+- Reject empty operands (including trailing commas), encoded words above `0xFFF` in vector slots `M[0]..M[3]`, and a `CALL` whose return PC is out of range. At `0xFFE`, `JMP` fits but `CALL` cannot save `PC+2`.
+
 - **Directives supported:** `.ORG <hex_addr>` (sets current word address `0..4095`), raw hex data lines (e.g. boot vector at `.ORG 0`, ISR vectors at `.ORG 1`, `.ORG 2`, `.ORG 3`, data constants), comments (`#` or `;`), case-insensitive mnemonics and registers (`R0`–`R7`).
 - **Critical operand-mapping rules (match university test programs!):**
   - **`STD R_data, offset(R_base)`:** first operand `R_data` → **`Rb` (`[20:16]`)**; parenthesized `R_base` → **`Ra` (`[25:21]`)**; `Rdst = 00000`; Word 2 = 32-bit sign-extended `offset`.

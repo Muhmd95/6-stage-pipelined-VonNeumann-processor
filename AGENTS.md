@@ -47,6 +47,8 @@ The user explicitly reaffirmed these Master choices on 2026-12-15 (recorded in `
 
 ## RTL and evidence limits
 
+- **2026-12-16 integration policy:** An admitted, unflushed HLT wins over concurrent/pending HWINT; reset alone wakes the CPU. Self-modifying code is unsupported. Check full architectural addresses in simulation, excluding speculative fall-through. Board and CPU benches expose `DYNAMIC_PREDICT`; board `INIT_FILE` defaults to `program.mif` (override with HEX for simulation).
+
 - Use conservative VHDL-93 accepted by Quartus Prime Lite 16.1: `ieee.std_logic_1164` and `ieee.numeric_std`, explicit widths/signedness, named port maps, complete combinational defaults, and one driver per signal. No gated clocks, no falling-edge CPU/RAM state (falling edge is restricted solely to Register File writes), no inferred latches, and no `process(all)` in synthesizable RTL. Do not infer M10K success from simulation.
 - Every store, register write, CCR/SP update, OUT and redirect requires a valid unflushed entry and the correct issue phase. Ordinary hazards use local holds/bubbles; only HLT freezes the machine. Full-CPU static integration (`DYNAMIC_PREDICT = false`) must pass before signing off the implemented dynamic mode (`DYNAMIC_PREDICT = true`).
 - Run a focused self-checking simulation for each unit, including normal, hold and flush/invalid paths where relevant. Save the command and observed result. Agent 4 reruns the integrated static program suite after each merge and checks PC, SP, CCR, R0–R7, reset, interrupt, IN and OUT in a clean `.do` waveform.

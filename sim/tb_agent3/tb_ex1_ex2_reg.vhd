@@ -9,9 +9,11 @@
 
 library ieee;
 use ieee.std_logic_1164.all;
+use work.config_pkg.all;
 use work.tb_pkg.all;
 
 entity tb_ex1_ex2_reg is
+    generic (DYNAMIC_PREDICT : boolean := DYNAMIC_PREDICT_DEFAULT);
 end entity tb_ex1_ex2_reg;
 
 architecture sim of tb_ex1_ex2_reg is
@@ -42,7 +44,7 @@ begin
     end process p_clk;
 
     dut : entity work.ex1_ex2_reg
-        generic map (DYNAMIC_PREDICT => false)
+        generic map (DYNAMIC_PREDICT => DYNAMIC_PREDICT)
         port map (
             clk               => clk,
             rst               => rst,
@@ -109,7 +111,7 @@ begin
         rst <= '1';
         wait for 1 ns;
         check_slv(q, ZERO, "async reset clears all ports");
-        check_sl(pred_out, '0', "static pred_taken_out always 0");
+        check_sl(pred_out, '0', "reset clears prediction");
         wait until rising_edge(clk);
         wait until falling_edge(clk);
         rst <= '0';
@@ -131,11 +133,17 @@ begin
         wait until rising_edge(clk);
         wait for 1 ns;
         check_slv(q, ONES, "all ones latched");
+        if DYNAMIC_PREDICT then
+            check_sl(pred_out, '1', "dynamic prediction captured");
+        else
+            check_sl(pred_out, '0', "static prediction tied low");
+        end if;
         wait until falling_edge(clk);
         flush_e2 <= '1';
         wait until rising_edge(clk);
         wait for 1 ns;
         check_slv(q, ZERO, "flush_e2 clears all ports");
+        check_sl(pred_out, '0', "flush clears prediction");
         wait until falling_edge(clk);
         flush_e2 <= '0';
 

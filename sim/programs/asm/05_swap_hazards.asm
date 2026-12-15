@@ -1,0 +1,25 @@
+.ORG 0
+10
+.ORG 10
+LDM R1, 11
+LDM R2, 22
+SWAP R1, R2
+MOV R3, R1
+MOV R4, R2
+
+; Both ADD results are still in flight when SWAP starts.
+ADD R1, R3, R4
+ADD R2, R3, R3
+SWAP R1, R2
+MOV R5, R1
+MOV R6, R2
+
+PUSH R4
+POP R1
+SWAP R1, R2
+SWAP R1, R1
+LDM R0, A5
+LDM R7, 5A
+SWAP R0, R7
+OUT R0
+HLT

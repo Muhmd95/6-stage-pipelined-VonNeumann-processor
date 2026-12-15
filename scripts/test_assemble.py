@@ -143,6 +143,12 @@ def test_error_cases() -> int:
         ("target_gt_4095", ".ORG 10\nJMP 1000\n"),
         ("call_gt_4095", ".ORG 10\nCALL 1234\n"),
         ("vec0_gt_4095", ".ORG 0\n1000\n"),
+        *[(f"encoded_vector_{i}", f".ORG {i}\nHLT\n") for i in range(4)],
+        ("empty_middle", ".ORG 10\nLDM R1,,2,\n"),
+        ("empty_first", ".ORG 10\nADD ,R1,R2,R3\n"),
+        ("empty_last", ".ORG 10\nLDM R1,2,\n"),
+        ("empty_space", ".ORG 10\nLDM R1,  ,2\n"),
+        ("call_return_overflow", ".ORG FFE\nCALL 10\n"),
         ("org_gt_4095", ".ORG 1000\nNOP\n"),
         ("bad_reg_r8", ".ORG 10\nINC R8\n"),
         ("bad_int_idx", ".ORG 10\nINT 2\n"),
@@ -160,7 +166,12 @@ def test_error_cases() -> int:
             pass
         else:
             raise AssertionError(f"Expected AssemblerError for case '{name}'")
-    return checks
+    # Both encodings fit at FFE, but only JMP needs no return PC.
+    mem, _ = asm.assemble_source(".ORG FFE\nJMP FFF")
+    assert mem[-2:] == [w1(asm.OP_JMP), 0xFFF]
+    mem, _ = asm.assemble_source(".ORG FFD\nCALL 10\nHLT")
+    assert mem[-3:] == [w1(asm.OP_CALL), 0x10, w1(asm.OP_HLT)]
+    return checks + 2
 
 
 def test_output_formats_and_cli() -> int:

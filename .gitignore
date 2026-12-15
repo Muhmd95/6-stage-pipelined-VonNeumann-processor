@@ -8,6 +8,16 @@ work/
 transcript
 *.rpt.bak
 *.qws
+quartus/*.summary
+quartus/*.smsg
+quartus/*.rpt
+quartus/*.pin
+quartus/*.sof
+quartus/*.sld
+quartus/*.jic
+quartus/*.jdi
+quartus/*.done
+quartus/*pin_model_dump.txt
 sim/tb_agent2/*.do
 
 # Local-only reference documents kept off the published tree.

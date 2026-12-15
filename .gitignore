@@ -8,6 +8,7 @@ work/
 transcript
 *.rpt.bak
 *.qws
+sim/tb_agent2/*.do
 
 # Local-only reference documents kept off the published tree.
 Local/

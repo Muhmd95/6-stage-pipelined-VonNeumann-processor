@@ -2,7 +2,19 @@
 
 **Single Source of Truth:** `docs/plans/Master_Processor_Architecture.md`. Any major architectural or shared-interface change must be recorded in the Master spec first and mirrored here and in root `AGENTS.md` so all four owners stay synchronized.
 
-Recorded and reconciled on the `alignment` branch (2026-12-14) following full architecture audit.
+## 2026-12-15 — Workflow decision (user request)
+
+- Before implementation read root/kit instructions, `WORKPLAN.md`, the course PDF, the Master, relevant unit briefs, project configuration, dated decisions, naming rules and role; inspect branch/status and actual teammate progress.
+- Keep the Master as the architectural Single Source of Truth: record approved major changes there first, then mirror them in applicable unit briefs and instructions. Log every new decision under its date in this file.
+- Each member uses a separate `member<number>/<name>` branch; `alignment` is reserved for coordinated repository repairs/alignment before reviewed integration into `master`. Member 4's local branch is `member4/ex2-integration` from `origin/master` at `b64f8a6`. No remote push or shared-branch update is implied.
+
+### 2026-12-15 — Explicit user resolution of earlier conflicts
+
+The user explicitly froze the **current Master behavior**, superseding earlier competing instructions: RF writes on `falling_edge(clk)` only (all other CPU state and RAM rise); all R0–R7 normal writable registers; 4-bit `Alu_Op` with `0101=PASS_B`, `1101=PASS_A`, `1001=SETC`; SWAP phase 0 `Ra ← old Rb`, phase 1 `Rb ← old Ra`, only the EX1/EX2 forwarding tap inhibited in phase 1, no `SwapTemp`. Also confirmed asynchronous active-high reset except RAM array/address register, named pipeline ports, boot constants/HDU-only `pc_en`, cargo protection during HW drain, and static-first integration. No separate architectural rewrite of the Master is needed because its existing clauses already say this; the Master governance note records this resolution. Producers/consumers must still review shared interfaces before cross-owner integration.
+
+Member 4 can implement EX2 against the existing Master and Unit 07. Focused/integrated tests, M10K inference, timing and final Quartus compatibility remain unverified without actual run output.
+
+The following entries were recorded on `alignment` (2026-12-14) as adopted at that time. The 2026-12-15 pending reconciliation above takes precedence over any claim here that the four contested topics are already settled.
 
 ## Adopted & Frozen Decisions
 

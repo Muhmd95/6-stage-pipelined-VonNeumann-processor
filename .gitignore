@@ -11,3 +11,8 @@ transcript
 
 # Local-only reference documents kept off the published tree.
 Local/
+
+# Python bytecode and local editor settings.
+__pycache__/
+*.pyc
+.vscode/

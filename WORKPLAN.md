@@ -15,7 +15,7 @@ Each person owns the corresponding `docs/units/` briefs and focused tests. Perso
 
 ## Delivery order and interface handshake
 
-1. Start four short task branches/worktrees from the same recorded `origin/master` commit. Person 1 shares package constants/encodings immediately; the others start their independent unit RTL, focused tests and cycle traces without waiting.
+1. Before implementation, read `AGENTS.md`, the course PDF, Master, relevant unit briefs, kit instructions/configuration and dated decisions; check working-tree status and upstream progress. Start separate `member<number>/<name>` branches/worktrees from a recorded `origin/master` commit. Use `alignment` only for coordinated repository fixes and alignment before reviewed integration into `master`. Person 1 shares package constants/encodings immediately; the others start independent, non-blocked unit work and cycle traces without waiting.
 2. Freeze only the interfaces needed by a dependent connection: clock/reset, RAM request/response edges, pipeline valid/hold/flush, operand/producer IDs and redirect priority. Persons 2 and 4 agree on RAM and WB/top-level contracts; Persons 1 and 2 agree on register-file writeback and same-edge bypass/hold; Persons 1 and 3 agree on producer IDs and source-use controls; Persons 3 and 4 agree on EX2/HDU hold, flush and redirect fields. Producer and consumers review shared-field changes before implementation.
 3. Integrate a small assembled static-prediction program booting at `PC=M[0]`; then complete all 29 instructions, two-word Cargo, stack, IO, branches, SWAP, returns and interrupts in verified increments.
 4. Close forwarding, load-use, single-port collision, invalid/flush and simultaneous-event cases in focused tests and the whole-CPU regression. A unit is complete only after its focused self-checking test **and** an integrated static test pass.
@@ -28,7 +28,7 @@ Handoffs specify exact ports and widths, reset/edge behavior, valid/hold/flush b
 
 - Keep tracked project documentation in lowercase `docs/` (`Architecture_Project_F26.pdf`, `plans/`, `units/`); `WORKPLAN.md` and `AGENTS.md` stay at the repository root. Private working material (`Architecture_Spec.md`, `Final-Design.drawio.xml`, `Phase1_Arch_Project.pdf`, `Local/External/`) stays ignored and out of the published tree. Implement RTL in `rtl/`, assembler in `scripts/`, focused/integrated tests in their owner-specific test locations, and board sources in `board/` as they are created.
 - `Local/` stays ignored for private/external material. Do not copy or publish files from there or another checkout without an explicit user-approved file list. The extra local drawings/PDFs under `docs/` are not automatically approved for publication.
-- Preserve existing staged, unstaged and untracked work; do not bulk-stage the directory. Review `git status` and `git diff --cached` before selecting files for a future commit or push. `master` is the integration branch; use short branches from current `origin/master`, review and merge one at a time, never force-push or replace history.
+- Preserve existing staged, unstaged and untracked work; do not bulk-stage the directory. Review `git status` and `git diff --cached` before selecting files for a future commit or push. Members use `member<number>/<name>` branches from current `origin/master`; `alignment` coordinates fixes and alignment before reviewed integration into `master`. Never force-push or replace history.
 
 ## Current evidence
 

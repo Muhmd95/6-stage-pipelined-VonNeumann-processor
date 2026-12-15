@@ -1,0 +1,17 @@
+=== ModelSim regression, Agent 3 (Units 04/05/06) ===
+tool : ModelSim - Intel FPGA Edition 2020.1 (vcom/vsim 2020.02)
+std  : -93 (VHDL-93)   sim only, NOT a Quartus/synthesis result
+files: 2 pkgs + 5 RTL + tb_pkg + 5 benches, compile errors = 0, warnings = 0
+run  : vsim -c -do run_agent3.do   (branch member3/hashim @ b64f8a6)
+
+--- tb_alu
+# ** Note: tb_alu: PASS (104 checks)
+--- tb_ccr
+# ** Note: tb_ccr: PASS (37 checks)
+--- tb_forwarding_unit
+# ** Note: tb_forwarding_unit: PASS (17 checks)
+--- tb_ex1_ex2_reg
+# ** Note: tb_ex1_ex2_reg: PASS (142 checks)
+--- tb_hazard_detection_unit
+# ** Note: tb_hazard_detection_unit: PASS (80 checks)
+total : 380 checks

@@ -1,0 +1,22 @@
+=== ModelSim regression, Agent 3 + PR #8 EX2 edge review ===
+tool : ModelSim - Intel FPGA Edition 2020.1 (vcom/vsim 2020.02)
+std  : -93 (VHDL-93)   sim only, NOT a Quartus/synthesis result
+base : member3/hashim after fast-forward merge of upstream/master @ ae81fbd
+pr   : PR #8 head upstream/member4/ex2-integration @ 4d9f878 (rtl/execute2/* + sim/tb/tb_ex2_units.vhd, staged in temp copy, not merged)
+run  : vsim -c -do run_agent3.do   (temp copy with PR #8 execute2 files present)
+
+--- Agent 3 suites (post-pull, unchanged RTL)
+# ** Note: tb_alu: PASS (104 checks)
+# ** Note: tb_ccr: PASS (37 checks)
+# ** Note: tb_forwarding_unit: PASS (17 checks)
+# ** Note: tb_ex1_ex2_reg: PASS (142 checks)
+# ** Note: tb_hazard_detection_unit: PASS (80 checks)
+--- PR #8 edge cases (new, this review)
+# ** Note: tb_ex2_edge_cases: PASS (1092 checks)
+total : 1472 checks
+
+--- PR #8 own bench (staged separately, first recorded run)
+# ** Note: PASS tb_ex2_units
+
+--- Guard-off check (rtl/execute2 absent, current member3 tree)
+Agent 3 suites only: 380 checks PASS. tb_ex2_edge_cases correctly skipped.

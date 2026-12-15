@@ -18,7 +18,7 @@ Before implementing, also read root `AGENTS.md` and `docs/Architecture_Project_F
 - Use VHDL-93, ieee.std_logic_1164 and ieee.numeric_std, explicit arithmetic sizes, complete combinational sensitivity/defaults, one intended driver and named port associations. Ordinary state/RAM updates rise; RF writes fall. Reset is **asynchronous active-high `rst`** across all clocked CPU state (immediately wakes HLT; M10K RAM array has no reset). All five pipeline registers use explicit named ports.
 - R0-R7 are normal read/write registers, including hazard/forwarding matches on R0. ALU control is four bits. SWAP phase 0 writes old Rb to Ra; phase 1 writes old Ra to Rb. Selective nearest-tap inhibit follows the adopted master/units; do not restore the older reversed order or add an unsupported SwapTemp.
 - Gate memory/RF/SP/CCR/OUT/redirect effects by valid, kill and correct issue/commit conditions. Reset must release HLT; HLT uses enables, never a gated clock, and HW interrupt does not wake it.
-- Static prediction passes first. Dynamic prediction is optional and separately authorized. Do not assume documented cycle/area savings are measured.
+- Static prediction (`DYNAMIC_PREDICT_DEFAULT = false`) is the ranking baseline and passes full-CPU integration first. `rtl/fetch/dynamic_predictor.vhd` is implemented and unit-verified behind `DYNAMIC_PREDICT = true` (see `DECISIONS.md` 2026-12-15). Do not assume documented cycle/area savings are measured.
 - Current tool choice is Quartus Lite 20.1.1 Build 720. Retain the course's 16.1 target as provenance; never claim a 20.1.1 run proves 16.1 compatibility. Use configured device 5CSEMA5F31C6, with board pins/conditioning separately verified.
 
 ## Owners and evidence

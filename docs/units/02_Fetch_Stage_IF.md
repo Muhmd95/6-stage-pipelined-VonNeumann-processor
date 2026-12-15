@@ -6,7 +6,7 @@
 - `rtl/fetch/if_id_reg.vhd`
 - `rtl/fetch/dynamic_predictor.vhd`
 
-**Stage summary:** Drives `next_pc` directly into both `pc_reg` and the M10K RAM address mux (via `memory_stage`), maintains `fetch_granted` and reset sequencer `boot_st`, latches incoming instructions into `IF/ID`, and optionally provides 2-bit dynamic branch prediction when `DYNAMIC_PREDICT = true`.
+**Stage summary:** Drives `next_pc` directly into both `pc_reg` and the M10K RAM address mux (via `memory_stage`), maintains `fetch_granted` and reset sequencer `boot_st`, latches incoming instructions into `IF/ID`, and provides 2-bit dynamic branch prediction (`dynamic_predictor.vhd`, implemented & unit-verified) when `DYNAMIC_PREDICT = true` (stripped to 0 ALMs / 0 FFs when `DYNAMIC_PREDICT = false`).
 
 ---
 
@@ -130,7 +130,7 @@ end case;
 
 ---
 
-## 4. `rtl/fetch/dynamic_predictor.vhd` — Optional 2-Bit Global Predictor
+## 4. `rtl/fetch/dynamic_predictor.vhd` — 2-Bit Global Predictor (Implemented; Gated by `DYNAMIC_PREDICT`)
 
 ### Generic & Ports
 
@@ -157,7 +157,7 @@ end case;
   dyn_id_redirect <= '0';
   ```
 - **When `DYNAMIC_PREDICT = true` (`generate`):**
-  - 2-bit saturating counter `cnt[1:0]`, reset to `"01"` (Weak Not Taken) or `"00"` (Strong Not Taken):
+  - 2-bit saturating counter `cnt[1:0]`, asynchronously reset to **`"01"` (Weak Not Taken)** (adopted in `DECISIONS.md` 2026-12-15; overrides `global_en`):
     - `00` (Strong NT) → NT:`00`, T:`01` (`counter_pred = cnt(1) = '0'`)
     - `01` (Weak NT)   → NT:`00`, T:`10` (`counter_pred = cnt(1) = '0'`)
     - `10` (Weak T)    → NT:`01`, T:`11` (`counter_pred = cnt(1) = '1'`)

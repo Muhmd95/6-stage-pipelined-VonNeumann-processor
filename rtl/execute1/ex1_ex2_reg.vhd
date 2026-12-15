@@ -11,10 +11,12 @@
 
 library ieee;
 use ieee.std_logic_1164.all;
+use work.config_pkg.all;
+use work.isa_pkg.all;
 
 entity ex1_ex2_reg is
     generic (
-        DYNAMIC_PREDICT : boolean := false
+        DYNAMIC_PREDICT : boolean := DYNAMIC_PREDICT_DEFAULT
     );
     port (
         clk               : in  std_logic;
@@ -43,37 +45,37 @@ entity ex1_ex2_reg is
         is_rti_out        : out std_logic;
 
         -- EX2 controls (10 bits)
-        jump_sel_in       : in  std_logic_vector(1 downto 0);
+        jump_sel_in       : in  jump_sel_type;
         br_c_in           : in  std_logic;
-        mem_addr_sel_in   : in  std_logic_vector(1 downto 0);
-        mem_data_sel_in   : in  std_logic_vector(1 downto 0);
+        mem_addr_sel_in   : in  maddr_sel_type;
+        mem_data_sel_in   : in  mdata_sel_type;
         st_op_in          : in  std_logic;
         push_call_int_in  : in  std_logic;
         is_call_in        : in  std_logic;
-        jump_sel_out      : out std_logic_vector(1 downto 0);
+        jump_sel_out      : out jump_sel_type;
         br_c_out          : out std_logic;
-        mem_addr_sel_out  : out std_logic_vector(1 downto 0);
-        mem_data_sel_out  : out std_logic_vector(1 downto 0);
+        mem_addr_sel_out  : out maddr_sel_type;
+        mem_data_sel_out  : out mdata_sel_type;
         st_op_out         : out std_logic;
         push_call_int_out : out std_logic;
         is_call_out       : out std_logic;
 
         -- HLT, PC, forwarded operands, ALU/IN result, INT_op, Rdst, Valid
         is_hlt_in         : in  std_logic;
-        pc_in             : in  std_logic_vector(11 downto 0);
-        r1_fwd_in         : in  std_logic_vector(31 downto 0);
-        r2_fwd_in         : in  std_logic_vector(31 downto 0);
-        alu_out_in        : in  std_logic_vector(31 downto 0);
-        int_op_in         : in  std_logic_vector(1 downto 0);
-        rdst_in           : in  std_logic_vector(2 downto 0);
+        pc_in             : in  addr_type;
+        r1_fwd_in         : in  word_type;
+        r2_fwd_in         : in  word_type;
+        alu_out_in        : in  word_type;
+        int_op_in         : in  int_op_type;
+        rdst_in           : in  reg_id_type;
         v_in              : in  std_logic;
         is_hlt_out        : out std_logic;
-        pc_out            : out std_logic_vector(11 downto 0);
-        r1_fwd_out        : out std_logic_vector(31 downto 0);
-        r2_fwd_out        : out std_logic_vector(31 downto 0);
-        alu_out_out       : out std_logic_vector(31 downto 0);
-        int_op_out        : out std_logic_vector(1 downto 0);
-        rdst_out          : out std_logic_vector(2 downto 0);
+        pc_out            : out addr_type;
+        r1_fwd_out        : out word_type;
+        r2_fwd_out        : out word_type;
+        alu_out_out       : out word_type;
+        int_op_out        : out int_op_type;
+        rdst_out          : out reg_id_type;
         v_out             : out std_logic;
 
         -- Optional dynamic prediction (1 bit; hardwired '0' when DYNAMIC_PREDICT=false)
@@ -92,20 +94,20 @@ architecture rtl of ex1_ex2_reg is
     signal load_pc_mem_q    : std_logic;
     signal is_ret_q         : std_logic;
     signal is_rti_q         : std_logic;
-    signal jump_sel_q       : std_logic_vector(1 downto 0);
+    signal jump_sel_q       : jump_sel_type;
     signal br_c_q           : std_logic;
-    signal mem_addr_sel_q   : std_logic_vector(1 downto 0);
-    signal mem_data_sel_q   : std_logic_vector(1 downto 0);
+    signal mem_addr_sel_q   : maddr_sel_type;
+    signal mem_data_sel_q   : mdata_sel_type;
     signal st_op_q          : std_logic;
     signal push_call_int_q  : std_logic;
     signal is_call_q        : std_logic;
     signal is_hlt_q         : std_logic;
-    signal pc_q             : std_logic_vector(11 downto 0);
-    signal r1_fwd_q         : std_logic_vector(31 downto 0);
-    signal r2_fwd_q         : std_logic_vector(31 downto 0);
-    signal alu_out_q        : std_logic_vector(31 downto 0);
-    signal int_op_q         : std_logic_vector(1 downto 0);
-    signal rdst_q           : std_logic_vector(2 downto 0);
+    signal pc_q             : addr_type;
+    signal r1_fwd_q         : word_type;
+    signal r2_fwd_q         : word_type;
+    signal alu_out_q        : word_type;
+    signal int_op_q         : int_op_type;
+    signal rdst_q           : reg_id_type;
     signal v_q              : std_logic;
     signal pred_taken_q     : std_logic;
 

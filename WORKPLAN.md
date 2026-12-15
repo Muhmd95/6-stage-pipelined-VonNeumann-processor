@@ -1,13 +1,13 @@
 # Delivery workplan — six-stage processor
 
-The ten unit briefs live in `docs/units/`. The architectural authority and known conflicts are recorded in `AGENTS.md`; this assignment changes ownership, not the agreed processor behavior. Required static prediction comes first; optional dynamic prediction is deferred.
+The ten unit briefs live in `docs/units/`. The architectural authority and known conflicts are recorded in `AGENTS.md`; this assignment changes ownership, not the agreed processor behavior. Required static prediction (`DYNAMIC_PREDICT_DEFAULT = false`) is the ranking baseline and is verified end-to-end first; `rtl/fetch/dynamic_predictor.vhd` is already implemented and unit-verified behind `DYNAMIC_PREDICT = true`.
 
 ## Assignment board
 
 | Person | Units | Responsibility | Exclusive implementation scope |
 |---|---|---|---|
 | 1 | 01 + 03 | ISA, assembler, decode, register file | `rtl/pkg/config_pkg.vhd`, `rtl/pkg/isa_pkg.vhd`; `scripts/assemble.py`; `rtl/decode/control_unit.vhd`, `register_file.vhd`, `id_ex1_reg.vhd` |
-| 2 | 02 + 08 + 09 | Fetch, memory, write-back | `rtl/fetch/pc_reg.vhd`, `pc_mux.vhd`, `if_id_reg.vhd`; `rtl/memory/m10k_wrapper.vhd`, `memory_stage.vhd`, `mem_wb_reg.vhd`; `rtl/writeback/writeback_mux.vhd` and WB halt control; optional `rtl/fetch/dynamic_predictor.vhd` only after static mode passes |
+| 2 | 02 + 08 + 09 | Fetch, memory, write-back | `rtl/fetch/pc_reg.vhd`, `pc_mux.vhd`, `if_id_reg.vhd`, `dynamic_predictor.vhd`; `rtl/memory/m10k_wrapper.vhd`, `memory_stage.vhd`, `mem_wb_reg.vhd`; `rtl/writeback/writeback_mux.vhd` and WB halt control |
 | 3 | 04 + 05 + 06 | Hazards, forwarding, EX1 | `rtl/decode/hazard_detection_unit.vhd`, `forwarding_unit.vhd`; `rtl/execute1/alu.vhd`, `ccr.vhd`, `ex1_ex2_reg.vhd` |
 | 4 | 07 + 10 | EX2, top-level wiring, integration | `rtl/execute2/target_adder.vhd`, `branch_unit.vhd`, `stack_pointer.vhd`, `ex2_mem_reg.vhd`; `rtl/top/processor_top.vhd`, `board/de1soc_top.vhd`; whole-CPU tests/waveforms |
 
@@ -20,7 +20,7 @@ Each person owns the corresponding `docs/units/` briefs and focused tests. Perso
 3. Integrate a small assembled static-prediction program booting at `PC=M[0]`; then complete all 29 instructions, two-word Cargo, stack, IO, branches, SWAP, returns and interrupts in verified increments.
 4. Close forwarding, load-use, single-port collision, invalid/flush and simultaneous-event cases in focused tests and the whole-CPU regression. A unit is complete only after its focused self-checking test **and** an integrated static test pass.
 5. Save commands and observed test output; produce the clean `.do` waveform, required reports, and actual Quartus Prime Lite 16.1.0.196 Flow Summary, block-memory bit count and timing result for DE1-SoC `5CSEMA5F31C6`. Mark unavailable or unrun checks **unverified**.
-6. Consider the optional dynamic predictor only after the required static build and evidence are stable.
+6. Run whole-CPU dynamic-prediction verification (`DYNAMIC_PREDICT = true`, using the already-implemented `rtl/fetch/dynamic_predictor.vhd`) once the required static build and evidence are stable.
 
 Handoffs specify exact ports and widths, reset/edge behavior, valid/hold/flush behavior, changed files, focused test command and observed result, and unresolved risks. Do not implement unresolved architectural conflicts from a unit brief as if they were approved changes; follow `AGENTS.md` and discuss conflicts with the user.
 

@@ -26,6 +26,8 @@
 
 library ieee;
 use ieee.std_logic_1164.all;
+use work.config_pkg.all;
+use work.isa_pkg.all;
 
 entity ccr is
     port (
@@ -34,7 +36,7 @@ entity ccr is
         global_en  : in  std_logic;
 
         ex1_valid  : in  std_logic;
-        ccr_en     : in  std_logic_vector(1 downto 0);
+        ccr_en     : in  ccr_en_type;
         alu_z      : in  std_logic;
         alu_n      : in  std_logic;
         alu_c      : in  std_logic;
@@ -44,7 +46,7 @@ entity ccr is
         ex2_clr_c  : in  std_logic;
 
         rti_valid  : in  std_logic;
-        rti_flags  : in  std_logic_vector(2 downto 0);
+        rti_flags  : in  ccr_type;
 
         z_out      : out std_logic;
         n_out      : out std_logic;

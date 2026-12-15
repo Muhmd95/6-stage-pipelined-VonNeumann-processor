@@ -25,6 +25,8 @@
 
 library ieee;
 use ieee.std_logic_1164.all;
+use work.config_pkg.all;
+use work.isa_pkg.all;
 
 entity hazard_detection_unit is
     port (
@@ -32,13 +34,13 @@ entity hazard_detection_unit is
         rst                   : in  std_logic;
         global_en             : in  std_logic;   -- '0' while HLT has halted the machine
 
-        boot_st               : in  std_logic_vector(1 downto 0);
+        boot_st               : in  boot_st_type;
         fetch_granted         : in  std_logic;
 
         -- IF/ID stage and control-unit helper decode
         if_id_v               : in  std_logic;
-        id_rsrc1              : in  std_logic_vector(2 downto 0);
-        id_rsrc2              : in  std_logic_vector(2 downto 0);
+        id_rsrc1              : in  reg_id_type;
+        id_rsrc2              : in  reg_id_type;
         id_reads_ra           : in  std_logic;
         id_reads_rb           : in  std_logic;
         id_w_2word            : in  std_logic;   -- instruction needs a second fetch word
@@ -50,7 +52,7 @@ entity hazard_detection_unit is
 
         -- ID/EX1 status
         id_ex1_v              : in  std_logic;
-        id_ex1_rdst           : in  std_logic_vector(2 downto 0);
+        id_ex1_rdst           : in  reg_id_type;
         id_ex1_mem_to_reg     : in  std_logic;
         id_ex1_is_swap        : in  std_logic;
         id_ex1_swap_phase     : in  std_logic;
@@ -59,7 +61,7 @@ entity hazard_detection_unit is
 
         -- EX1/EX2 status
         ex1_ex2_v             : in  std_logic;
-        ex1_ex2_rdst          : in  std_logic_vector(2 downto 0);
+        ex1_ex2_rdst          : in  reg_id_type;
         ex1_ex2_mem_to_reg    : in  std_logic;
         ex1_ex2_load_pc       : in  std_logic;
         ex1_ex2_is_hlt        : in  std_logic;
@@ -91,7 +93,7 @@ entity hazard_detection_unit is
         int_inject_hw_uop1    : out std_logic;
         int_inject_uop1       : out std_logic;
         int_inject_uop2       : out std_logic;
-        int_op_override       : out std_logic_vector(1 downto 0);
+        int_op_override       : out int_op_type;
 
         hw_state_dbg          : out std_logic_vector(2 downto 0)
     );
@@ -99,13 +101,7 @@ end entity hazard_detection_unit;
 
 architecture rtl of hazard_detection_unit is
 
-    -- Local encodings (matches Unit 01/02 config_pkg: BOOT_RUN="00", BOOT_ADDR="01", BOOT_WAIT_Q="10").
-    -- Import directly from work.config_pkg once Owner 1 publishes rtl/pkg/config_pkg.vhd.
-    constant BOOT_RUN  : std_logic_vector(1 downto 0) := "00";
-
-    constant INT_NONE  : std_logic_vector(1 downto 0) := "00";
-    constant INT_HW    : std_logic_vector(1 downto 0) := "01";
-
+    -- Internal HW-interrupt FSM state encodings (BOOT_RUN and INT_* come from config_pkg/isa_pkg).
     constant HW_IDLE     : std_logic_vector(2 downto 0) := "000";
     constant HW_DRAIN    : std_logic_vector(2 downto 0) := "001";
     constant HW_PUSH     : std_logic_vector(2 downto 0) := "010";
@@ -278,9 +274,10 @@ begin
     int_inject_uop2    <= '1' when hw_state_q = HW_LOAD else
                           sw_int_active and sw_int_step_q;
 
-    int_op_override <= INT_HW         when (hw_state_q = HW_PUSH) or
-                                          (hw_state_q = HW_LOAD) else
-                       ("1" & id_int_idx) when sw_int_active = '1' else
+    int_op_override <= INT_HW  when (hw_state_q = HW_PUSH) or
+                                    (hw_state_q = HW_LOAD) else
+                       INT_SW1 when (sw_int_active = '1') and (id_int_idx = '1') else
+                       INT_SW0 when sw_int_active = '1' else
                        INT_NONE;
 
     -- ---------------------------------------------------------------------

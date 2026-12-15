@@ -27,12 +27,14 @@
 
 library ieee;
 use ieee.std_logic_1164.all;
+use work.config_pkg.all;
+use work.isa_pkg.all;
 
 entity forwarding_unit is
     port (
         -- sources of the instruction currently in EX1
-        ex1_rsrc1          : in  std_logic_vector(2 downto 0);
-        ex1_rsrc2          : in  std_logic_vector(2 downto 0);
+        ex1_rsrc1          : in  reg_id_type;
+        ex1_rsrc2          : in  reg_id_type;
 
         -- SWAP phase-1 tap guard (from the latched ID/EX1 phase bit)
         swap_fwd_inhibit   : in  std_logic;
@@ -41,31 +43,26 @@ entity forwarding_unit is
         ex1_ex2_v          : in  std_logic;
         ex1_ex2_reg_write  : in  std_logic;   -- raw RegWrite (R0 is a normal GP register)
         ex1_ex2_mem_to_reg : in  std_logic;
-        ex1_ex2_rdst       : in  std_logic_vector(2 downto 0);
+        ex1_ex2_rdst       : in  reg_id_type;
 
         -- producer in EX2/MEM
         ex2_mem_v          : in  std_logic;
         ex2_mem_reg_write  : in  std_logic;
         ex2_mem_mem_to_reg : in  std_logic;
-        ex2_mem_rdst       : in  std_logic_vector(2 downto 0);
+        ex2_mem_rdst       : in  reg_id_type;
 
         -- producer in MEM/WB
         mem_wb_v           : in  std_logic;
         mem_wb_reg_write   : in  std_logic;
-        mem_wb_rdst        : in  std_logic_vector(2 downto 0);
+        mem_wb_rdst        : in  reg_id_type;
 
         -- selectors consumed by the EX1 4:1 operand muxes
-        fwd_a              : out std_logic_vector(1 downto 0);
-        fwd_b              : out std_logic_vector(1 downto 0)
+        fwd_a              : out fwd_sel_type;
+        fwd_b              : out fwd_sel_type
     );
 end entity forwarding_unit;
 
 architecture rtl of forwarding_unit is
-
-    constant FWD_RF      : std_logic_vector(1 downto 0) := "00";
-    constant FWD_EX1_EX2 : std_logic_vector(1 downto 0) := "01";
-    constant FWD_EX2_MEM : std_logic_vector(1 downto 0) := "10";
-    constant FWD_MEM_WB  : std_logic_vector(1 downto 0) := "11";
 
     signal can_fwd_ex2 : std_logic;
     signal can_fwd_mem : std_logic;

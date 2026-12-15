@@ -99,7 +99,7 @@ Show **ONLY** the main signals cleanly in `processor_top.do`:
 | **4** | `04_branch_call_ret.asm` | `JZ`/`JN`/`JC` (taken clears tested flag; not-taken preserves flag), `JMP`, `CALL` (`PC+2`), `RET`, wrong-path side-effect suppression |
 | **5** | `05_swap_hazards.asm` | `SWAP R1,R2`, `ADD R1; ADD R2; SWAP R1,R2`, `POP R1; SWAP R1,R2`, `SWAP R1,R1`, `SWAP R0,R7` |
 | **6** | `06_interrupts_rti.asm` | `INT 0`, `INT 1`, `RTI` (restores PC & `{Z,N,C}`), `HWINT_IN` during 2-word op / taken branch / `RET` / `SW INT` boundary (no nested interrupts), speculative `INT` flushed by branch, `HWINT_IN` ignored during `HLT` |
-| **7** | `07_dynamic_predictor.asm` | Optional bonus (after static passes): run all tests + loop test with **`DYNAMIC_PREDICT = false`** and **`DYNAMIC_PREDICT = true`** |
+| **7** | `07_dynamic_predictor.asm` | Dynamic build (`dynamic_predictor.vhd` implemented; run after static suite passes): run all tests + loop test with **`DYNAMIC_PREDICT = false`** and **`DYNAMIC_PREDICT = true`** |
 
 ---
 
@@ -122,7 +122,7 @@ Assignment authority: `../../WORKPLAN.md`. This table summarizes its ownership b
 | Member | Assigned Units & Deliverables |
 |---|---|
 | **Member 1** | Units **01 + 03**: shared packages, ISA, `scripts/assemble.py`, decoder, register file and `id_ex1_reg`; corresponding unit briefs and focused tests. |
-| **Member 2** | Units **02 + 08 + 09**: fetch, boot, single-port RAM and arbitration, MEM, `mem_wb_reg`, write-back and HLT; corresponding unit briefs and focused tests. Optional dynamic predictor follows the static baseline. |
+| **Member 2** | Units **02 + 08 + 09**: fetch, boot, dynamic predictor (`dynamic_predictor.vhd`, implemented behind `DYNAMIC_PREDICT_DEFAULT = false`), single-port RAM and arbitration, MEM, `mem_wb_reg`, write-back and HLT; corresponding unit briefs and focused tests. |
 | **Member 3** | Units **04 + 05 + 06**: hazard/interrupt/SWAP control, forwarding, ALU, CCR and `ex1_ex2_reg`; corresponding unit briefs and focused tests. |
 | **Member 4** | Units **07 + 10**: EX2 address/branch/stack units and `ex2_mem_reg`, `processor_top`, shared glue, `de1soc_top`, whole-CPU integration tests and waveforms; corresponding unit briefs and focused EX2 tests. |
 

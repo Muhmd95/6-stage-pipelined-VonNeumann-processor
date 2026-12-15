@@ -13,18 +13,13 @@
 #     <suite>: FAIL (k/n)
 # Save the transcript under logs/ as the recorded evidence for the unit.
 #
-# The two shared package compiles run when Agent 1's rtl/pkg files are present;
-# every unit under test is self-contained against local constants.
+# Shared packages (rtl/pkg/config_pkg.vhd and isa_pkg.vhd) are required by all units.
 #=============================================================================
 
 vlib work
 
-if {[file exists ../../rtl/pkg/config_pkg.vhd]} {
-    vcom -93 -work work ../../rtl/pkg/config_pkg.vhd
-}
-if {[file exists ../../rtl/pkg/isa_pkg.vhd]} {
-    vcom -93 -work work ../../rtl/pkg/isa_pkg.vhd
-}
+vcom -93 -work work ../../rtl/pkg/config_pkg.vhd
+vcom -93 -work work ../../rtl/pkg/isa_pkg.vhd
 
 vcom -93 -work work tb_pkg.vhd
 

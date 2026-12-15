@@ -1,5 +1,6 @@
 library ieee;
 use ieee.std_logic_1164.all;
+use work.config_pkg.all;
 
 entity ex2_mem_reg is
     port (
@@ -14,8 +15,8 @@ entity ex2_mem_reg is
         is_ret_in       : in  std_logic;
         is_rti_in       : in  std_logic;
         is_hlt_in       : in  std_logic;
-        alu_out_in      : in  std_logic_vector(31 downto 0);
-        rdst_in         : in  std_logic_vector(2 downto 0);
+        alu_out_in      : in  word_type;
+        rdst_in         : in  reg_id_type;
         v_in            : in  std_logic;
         reg_write_out   : out std_logic;
         mem_to_reg_out  : out std_logic;
@@ -25,8 +26,8 @@ entity ex2_mem_reg is
         is_ret_out      : out std_logic;
         is_rti_out      : out std_logic;
         is_hlt_out      : out std_logic;
-        alu_out_out     : out std_logic_vector(31 downto 0);
-        rdst_out        : out std_logic_vector(2 downto 0);
+        alu_out_out     : out word_type;
+        rdst_out        : out reg_id_type;
         v_out           : out std_logic
     );
 end entity ex2_mem_reg;
@@ -35,8 +36,8 @@ architecture rtl of ex2_mem_reg is
     signal reg_write_q, mem_to_reg_q, mem_read_q, out_en_q : std_logic;
     signal load_pc_mem_q, is_ret_q, is_rti_q, is_hlt_q    : std_logic;
     signal v_q : std_logic;
-    signal alu_out_q : std_logic_vector(31 downto 0);
-    signal rdst_q : std_logic_vector(2 downto 0);
+    signal alu_out_q : word_type;
+    signal rdst_q : reg_id_type;
 begin
     reg_proc : process (clk, rst)
     begin

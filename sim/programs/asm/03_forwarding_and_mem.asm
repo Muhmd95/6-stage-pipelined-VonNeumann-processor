@@ -1,0 +1,19 @@
+.ORG 0
+10
+.ORG 10
+LDM R1, 50
+LDM R0, 7
+STD R0, 0(R1)
+LDD R2, 0(R1)
+ADD R3, R2, R0
+PUSH R3
+POP R4
+SWAP R3, R0
+CMP R3, R0
+JN success
+LDM R7, 1
+success:
+IN R5
+MOV R6, R5
+OUT R0
+HLT

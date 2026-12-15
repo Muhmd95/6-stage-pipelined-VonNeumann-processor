@@ -113,6 +113,41 @@ Show **ONLY** the main signals cleanly in `processor_top.do`:
   - Screenshot saved for static build (and dynamic build if different).
 - [ ] Phase 2 Report includes: (1) design changes since Phase 1 with justifications (`rising-edge` M10K + `next_pc`/`EX2` bypass, 4-bit `Alu_Op`, 1-FF `SWAP` + `swap_fwd_inhibit`, `R0` GP, `HLT` in WB, `CALL` `PC+2`, 32-bit Word 2), and (2) pipeline hazards & measured penalties.
 
+### Member 4 integration checkpoint (2026-12-15; local `member4/ex2-integration`)
+
+`rtl/top/processor_top.vhd` connects all 19 existing sub-entities plus the RAM wrapper inside `memory_stage` (one shared port). EX2 drives the RAM request before edge E; `EX2/MEM` carries controls for the response consumed at E+1. The HDU alone drives `pc_en`; Word-2 Cargo is not blocked by `hw_draining`. Debug outputs and `sim/wave/processor_top.do` expose the required architectural signals.
+
+Reproduce the focused whole-CPU programs from the repository root:
+
+```text
+python3 scripts/assemble.py sim/programs/asm/01_boot_and_one_op.asm --hex work/boot.hex --mif work/boot.mif
+python3 scripts/assemble.py sim/programs/asm/02_two_op_and_imm.asm --hex work/alu.hex --mif work/alu.mif
+python3 scripts/assemble.py sim/programs/asm/03_forwarding_and_mem.asm --hex work/memory.hex --mif work/memory.mif
+python3 scripts/assemble.py sim/programs/asm/04_branch_call_ret.asm --hex work/branches.hex --mif work/branches.mif
+python3 scripts/assemble.py sim/programs/asm/06_interrupts_rti.asm --hex work/control.hex --mif work/control.mif
+python3 scripts/assemble.py sim/programs/asm/06_hw_interrupt.asm --hex work/hwint.hex --mif work/hwint.mif
+python3 scripts/assemble.py sim/programs/asm/01_boot_and_one_op.asm --hex work/boot.hex --mif quartus/program.mif
+python3 scripts/test_assemble.py
+vlib work
+vcom -93 rtl/pkg/config_pkg.vhd rtl/pkg/isa_pkg.vhd
+Get-ChildItem rtl -Recurse -Filter *.vhd | Where-Object { $_.FullName -notmatch '\\pkg\\|\\top\\' } | Sort-Object FullName | ForEach-Object { vcom -93 $_.FullName }
+vcom -93 rtl/top/processor_top.vhd
+vcom -93 board/de1soc_top.vhd sim/tb/tb_ex2_units.vhd sim/tb/tb_processor_top.vhd sim/tb/tb_processor_alu.vhd sim/tb/tb_processor_memory.vhd sim/tb/tb_processor_branches.vhd sim/tb/tb_processor_control.vhd sim/tb/tb_processor_hwint.vhd
+vsim -c -do "run 4000 ns; quit -f" work.tb_processor_top
+vsim -c -do "run 4000 ns; quit -f" work.tb_processor_alu
+vsim -c -do "run 4000 ns; quit -f" work.tb_processor_memory
+vsim -c -do "run 4000 ns; quit -f" work.tb_processor_branches
+vsim -c -do "run 4000 ns; quit -f" work.tb_processor_control
+vsim -c -do "run 4000 ns; quit -f" work.tb_processor_hwint
+vsim -c -gTEST_DYNAMIC=true -do "run 4000 ns; quit -f" work.tb_processor_control
+```
+
+Assemble with Python in WSL (or an equivalent installed Python), then run the `vlib`/`vcom`/`vsim` lines in Windows PowerShell with ModelSim on `PATH`; abort on a nonzero command exit. Generated `work/` files are ignored. A final `PASS` assertion is required for each test.
+
+Observed on ModelSim Intel FPGA Edition 2020.1 (`vcom -93`): all source/testbench compilations had **0 errors / 0 compiler warnings**. Static `tb_ex2_units`, `tb_processor_top` (reset/HLT), `tb_processor_alu` (ALU and JC), `tb_processor_memory` (R0, forwarding, RAM, stack, SWAP, JN, IN/OUT), `tb_processor_branches` (NOP/JZ/JMP), `tb_processor_control` (CALL/RET, both SW INT vectors/RTI) and `tb_processor_hwint` (drain/RTI) all printed `PASS`; the dynamic-generic control run also printed `PASS`. The set exercises each of the 29 decoded forms in at least one directed program; it does **not** exhaust hazard permutations or adversarial interrupt timing. Assembler regression: 74 checks passed. Each whole-CPU run emitted five time-zero `NUMERIC_STD.TO_INTEGER` metavalue warnings before asynchronous reset settled; investigate these before signing off a warning-clean regression. The three prescribed boundary testbenches are not yet in place. The clean waveform script was loaded in batch mode without signal-path errors but has not yet been checked visually in the GUI. Physical board pins/reset conditioning are unassigned.
+
+**20.1-only physical build evidence:** `cd quartus` then `C:\intelFPGA_lite\20.1\quartus\bin64\quartus_sh.exe --flow compile F26_Processor` completed on 2026-12-15 (Quartus Prime Lite 20.1.1 Build 720, device `5CSEMA5F31C6`, static top `de1soc_top`): **0 errors, 10 warnings**; `quartus/F26_Processor.flow.rpt` reports **729 ALMs, 734 registers, 131,072 block memory bits**. `quartus/F26_Processor.sof` was generated locally (ignored; regenerate from sources). The fitter reported **67/67 pins without exact locations**; STA reported the design **not fully constrained** for setup or hold, despite reported worst setup slack **4.981 ns** and hold slack **0.128 ns** over its analyzed corners. RAM was inferred as an M10K `altsyncram` in internal dual-port mode, with the RTL exposing **one logically arbitrated address/data port**; do not equate primitive mode with a second architectural CPU memory port. The logical board wrapper has no physical pin/conditioning contract; no hardware operation is claimed. **Required Quartus Lite 16.1.0.196 gate is still unverified** and these 20.1 figures cannot replace it.
+
 ---
 
 ## 5. Approved 4-Member Team Split (WORKPLAN.md)

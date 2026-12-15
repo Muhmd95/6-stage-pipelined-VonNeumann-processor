@@ -98,7 +98,6 @@ architecture rtl of m10k_wrapper is
         := initialize_memory(INIT_FILE)
     -- synthesis translate_on
         ;
-    signal addr_reg : addr_type;
 
     attribute ramstyle : string;
     attribute ramstyle of ram : signal is "M10K";
@@ -118,17 +117,9 @@ begin
                 if wren = '1' then
                     ram(to_integer(unsigned(addr))) <= wdata;
                 end if;
-                addr_reg <= addr;
+                q <= ram(to_integer(unsigned(addr))); -- Response after this edge, sampled at the next.
             end if;
         end if;
     end process memory_proc;
 
-    -- Request accepted at E -> q after E -> downstream capture at E+1.
-    -- Before the first enabled edge, addr_reg/q are not yet valid.
-    -- q during a write is not consumed as a valid read response by the CPU.
-    q <=
-    -- synthesis translate_off
-        (others => 'U') when is_x(addr_reg) else
-    -- synthesis translate_on
-        ram(to_integer(unsigned(addr_reg)));
 end architecture rtl;

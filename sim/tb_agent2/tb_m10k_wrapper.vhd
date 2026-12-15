@@ -1,4 +1,4 @@
--- Focused Unit 08 RAM checks: one registered-address read cycle, writes,
+-- Focused Unit 08 RAM checks: one synchronous read cycle, writes,
 -- clock enable, address/data integrity and plain-hex simulation initialization.
 -- Does not verify arbitration, the CPU, physical RAM mapping or timing closure.
 library ieee;
@@ -7,7 +7,7 @@ use ieee.numeric_std.all;
 use work.config_pkg.all;
 
 entity tb_m10k_wrapper is
-    generic (IMAGE_FILE : string := "m10k_test.hex");
+    generic (IMAGE_FILE : string := "sim/tb_agent2/m10k_test.hex");
 end entity tb_m10k_wrapper;
 
 architecture sim of tb_m10k_wrapper is

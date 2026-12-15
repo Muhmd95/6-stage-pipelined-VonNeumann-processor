@@ -1,6 +1,7 @@
 # Project agent workflow
 
 Read repository `WORKPLAN.md`, `docs/plans/Master_Processor_Architecture.md`, the relevant `docs/units/` documents, then this kit's `project-config/PROJECT_CONFIG.md`, `project-config/project.json`, `project-config/DECISIONS.md`, `project-config/naming.md` and the task role in `agents/`. Route methods through `agents/SKILLS.md`.
+Before implementing, also read root `AGENTS.md` and `docs/Architecture_Project_F26.pdf`; check current branch, working-tree status and remote progress. Each member works on a separate `member<number>/<name>` branch. The shared `alignment` branch is for coordinated fixes/alignment, followed by reviewed integration into `master`. Record approved decisions by date in `project-config/DECISIONS.md`; update the Master first for major architecture/interface changes. An unresolved conflict with an explicit prior user decision blocks dependent RTL even if this kit or the Master calls the choice adopted.
 
 ## Authority and scope
 

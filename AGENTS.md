@@ -2,9 +2,13 @@
 
 ## Authority and scope
 
+**Mandatory preflight before implementation:** read this file, `WORKPLAN.md`, `docs/plans/Master_Processor_Architecture.md`, `docs/Architecture_Project_F26.pdf`, relevant `docs/units/` briefs, `agent_kit/AGENTS.md`, and the kit's project config, decision log, naming policy and assigned role. Check branch, working-tree status and upstream progress before editing. A document's claim of approval does not resolve a conflict with an explicit prior user decision.
+
 `docs/plans/Master_Processor_Architecture.md` is the **Single Source of Truth** for processor architecture and shared contracts; any major architectural or shared-interface change **must** be recorded there first and reflected in this file and `agent_kit/project-config/DECISIONS.md` so all four owners stay synchronized. `docs/Architecture_Project_F26.pdf` is the mandatory course specification and FPGA target. The ten unit briefs in `docs/units/` provide detailed per-owner port/equation contracts derived from the Master spec. If any unit brief disagrees with the Master spec or the course PDF, record the conflict and resolve it in the Master spec before modifying dependent RTL. Do not use `docs/university`, `docs/old_project`, or legacy pre-alignment notes as implementation authority. Build the required static-prediction six-stage processor first; optional dynamic prediction is deferred until static mode passes.
 
-Do not copy files from a parent directory or another checkout into this repository, or publish local documents, without the user's explicit file list. Keep the user's existing staged, unstaged, and untracked files intact when synchronizing with Git. `master` is the sole integration branch; use short task branches from current `origin/master` and never force-push or replace the owner's history.
+Record every newly approved decision under its actual date in `agent_kit/project-config/DECISIONS.md`, including affected contracts and pending propagation. Leave unresolved conflicts explicitly pending; do not implement a contested choice until the user resolves it in the Master spec.
+
+Do not copy files from a parent directory or another checkout into this repository, or publish local documents, without the user's explicit file list. Keep the user's existing staged, unstaged, and untracked files intact when synchronizing with Git. Each member works in a separate `member<number>/<name>` branch from current `origin/master`; `alignment` is the shared branch for coordinated repository fixes/alignment, not an individual implementation branch. Integrate approved work via `alignment` and then `master` with review; never force-push or replace the owner's history.
 
 ## Four owners and exclusive file boundaries
 
@@ -27,7 +31,7 @@ Freeze only the shared port/width/valid/hold/flush fields needed by a dependent 
 
 ## Binding architectural decisions (all four owners)
 
-These finalized decisions match `docs/plans/Master_Processor_Architecture.md`, `agent_kit/project-config/DECISIONS.md`, and implemented Owner 3 RTL; all four owners must follow them:
+The user explicitly reaffirmed these Master choices on 2026-12-15 (recorded in `agent_kit/project-config/DECISIONS.md`), superseding the earlier conflicting instructions:
 
 - **Clocking & Register File:** One ungated `rising_edge(clk)` for all pipeline registers, PC, SP, CCR, OUT_Reg, HDU/FSM state, and synchronous M10K RAM. **Register File only** uses a half-cycle split: writes on `falling_edge(clk)` (first half) and reads combinationally (second half before `ID/EX1` rising edge).
 - **Reset:** **Asynchronous active-high `rst`** (`if rst = '1' then ... elsif rising_edge(clk) then if global_en = '1' then ...`, and `falling_edge(clk)` for RF) across all clocked CPU state so reset always wakes a halted (`HLT`) processor immediately. M10K RAM array and `addr_reg` have **no reset** (RAM contents untouched).

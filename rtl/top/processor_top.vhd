@@ -42,17 +42,17 @@ architecture rtl of processor_top is
     signal id_alu_op : alu_op_type;
     signal id_ccr_en : ccr_en_type;
     signal id_in_en, id_alu_src_b, id_is_swap, id_br_c : std_logic;
-    signal id_st_op, id_push_call_int, id_is_call : std_logic;
+    signal id_st_op, id_push_call_int : std_logic;
     signal id_mem_read, id_mem_write, id_out_en, id_load_pc : std_logic;
-    signal id_is_ret, id_is_rti, id_reg_write, id_mem_to_reg, id_hlt : std_logic;
+    signal id_is_rti, id_reg_write, id_mem_to_reg, id_hlt : std_logic;
     signal id_jump_sel : jump_sel_type;
     signal id_addr_sel : maddr_sel_type;
     signal id_data_sel : mdata_sel_type;
     signal id_int_op, int_override : int_op_type;
 
     signal e1_v, e1_reg_write, e1_mem_to_reg, e1_mem_read, e1_mem_write : std_logic;
-    signal e1_out_en, e1_load_pc, e1_is_ret, e1_is_rti, e1_hlt : std_logic;
-    signal e1_br_c, e1_st_op, e1_push_call_int, e1_is_call : std_logic;
+    signal e1_out_en, e1_load_pc, e1_is_rti, e1_hlt : std_logic;
+    signal e1_br_c, e1_st_op, e1_push_call_int : std_logic;
     signal e1_in_en, e1_alu_src_b, e1_swap_phase, e1_is_swap, e1_pred : std_logic;
     signal e1_jump_sel : jump_sel_type;
     signal e1_addr_sel : maddr_sel_type;
@@ -70,8 +70,8 @@ architecture rtl of processor_top is
     signal ccr_z, ccr_n, ccr_c : std_logic;
 
     signal e2_v, e2_reg_write, e2_mem_to_reg, e2_mem_read, e2_mem_write : std_logic;
-    signal e2_out_en, e2_load_pc, e2_is_ret, e2_is_rti, e2_hlt : std_logic;
-    signal e2_br_c, e2_st_op, e2_push_call_int, e2_is_call, e2_pred : std_logic;
+    signal e2_out_en, e2_load_pc, e2_is_rti, e2_hlt : std_logic;
+    signal e2_br_c, e2_st_op, e2_push_call_int, e2_pred : std_logic;
     signal e2_jump_sel : jump_sel_type;
     signal e2_addr_sel : maddr_sel_type;
     signal e2_data_sel : mdata_sel_type;
@@ -88,7 +88,7 @@ architecture rtl of processor_top is
     signal int_vec_addr : addr_type;
 
     signal mem_v, mem_reg_write, mem_mem_to_reg, mem_read_resp : std_logic;
-    signal mem_out_en, mem_load_pc, mem_is_ret, mem_is_rti, mem_hlt : std_logic;
+    signal mem_out_en, mem_load_pc, mem_is_rti, mem_hlt : std_logic;
     signal mem_alu_out : word_type;
     signal mem_rdst : reg_id_type;
     signal load_pc_valid, rti_valid : std_logic;
@@ -141,9 +141,9 @@ begin
             jump_sel => id_jump_sel, br_c => id_br_c,
             mem_addr_sel => id_addr_sel, mem_data_sel => id_data_sel,
             st_op => id_st_op, push_call_int => id_push_call_int,
-            is_call => id_is_call, mem_read => id_mem_read,
+            mem_read => id_mem_read,
             mem_write => id_mem_write, out_en => id_out_en,
-            load_pc_mem => id_load_pc, is_ret => id_is_ret,
+            load_pc_mem => id_load_pc,
             is_rti => id_is_rti, reg_write => id_reg_write,
             mem_to_reg => id_mem_to_reg, is_hlt => id_hlt,
             int_op_out => id_int_op, w_2word => w_2word,
@@ -206,17 +206,17 @@ begin
             reg_write_out => e1_reg_write, mem_to_reg_out => e1_mem_to_reg,
             mem_read_in => id_mem_read, mem_write_in => id_mem_write,
             out_en_in => id_out_en, load_pc_mem_in => id_load_pc,
-            is_ret_in => id_is_ret, is_rti_in => id_is_rti,
+            is_rti_in => id_is_rti,
             mem_read_out => e1_mem_read, mem_write_out => e1_mem_write,
             out_en_out => e1_out_en, load_pc_mem_out => e1_load_pc,
-            is_ret_out => e1_is_ret, is_rti_out => e1_is_rti,
+            is_rti_out => e1_is_rti,
             jump_sel_in => id_jump_sel, br_c_in => id_br_c,
             mem_addr_sel_in => id_addr_sel, mem_data_sel_in => id_data_sel,
             st_op_in => id_st_op, push_call_int_in => id_push_call_int,
-            is_call_in => id_is_call, jump_sel_out => e1_jump_sel,
+            jump_sel_out => e1_jump_sel,
             br_c_out => e1_br_c, mem_addr_sel_out => e1_addr_sel,
             mem_data_sel_out => e1_data_sel, st_op_out => e1_st_op,
-            push_call_int_out => e1_push_call_int, is_call_out => e1_is_call,
+            push_call_int_out => e1_push_call_int,
             alu_op_in => id_alu_op, ccr_en_in => id_ccr_en, in_en_in => id_in_en,
             alu_src_b_in => id_alu_src_b, swap_phase_in => swap_phase,
             is_swap_in => id_is_swap, alu_op_out => e1_alu_op,
@@ -255,6 +255,7 @@ begin
     alu_b <= e1_imm when e1_alu_src_b = '1' else r2_fwd;
     alu_inst : entity work.alu
         port map (alu_op => e1_alu_op, a => r1_fwd, b => alu_b,
+                  shift_amount => e1_imm(4 downto 0),
                   result => alu_result, z_out => alu_z,
                   n_out => alu_n, c_out => alu_c);
     e1_result <= in_port when e1_in_en = '1' else alu_result;
@@ -276,17 +277,17 @@ begin
             reg_write_out => e2_reg_write, mem_to_reg_out => e2_mem_to_reg,
             mem_read_in => e1_mem_read, mem_write_in => e1_mem_write,
             out_en_in => e1_out_en, load_pc_mem_in => e1_load_pc,
-            is_ret_in => e1_is_ret, is_rti_in => e1_is_rti,
+            is_rti_in => e1_is_rti,
             mem_read_out => e2_mem_read, mem_write_out => e2_mem_write,
             out_en_out => e2_out_en, load_pc_mem_out => e2_load_pc,
-            is_ret_out => e2_is_ret, is_rti_out => e2_is_rti,
+            is_rti_out => e2_is_rti,
             jump_sel_in => e1_jump_sel, br_c_in => e1_br_c,
             mem_addr_sel_in => e1_addr_sel, mem_data_sel_in => e1_data_sel,
             st_op_in => e1_st_op, push_call_int_in => e1_push_call_int,
-            is_call_in => e1_is_call, jump_sel_out => e2_jump_sel,
+            jump_sel_out => e2_jump_sel,
             br_c_out => e2_br_c, mem_addr_sel_out => e2_addr_sel,
             mem_data_sel_out => e2_data_sel, st_op_out => e2_st_op,
-            push_call_int_out => e2_push_call_int, is_call_out => e2_is_call,
+            push_call_int_out => e2_push_call_int,
             is_hlt_in => e1_hlt, pc_in => e1_pc,
             r1_fwd_in => r1_fwd, r2_fwd_in => r2_fwd,
             alu_out_in => e1_result, int_op_in => e1_int_op,
@@ -365,7 +366,7 @@ begin
                 assert pc_v + words_v <= RAM_DEPTH
                     report "Instruction payload outside 0..4095" severity failure;
                 if e2_hlt = '0' and e2_load_pc = '0' and e2_int_op /= INT_HW and
-                   (branch_taken = '0' or e2_is_call = '1') then
+                   (branch_taken = '0' or (e2_br_c = '1' and e2_data_sel = MDATA_PC2)) then
                     assert pc_v + words_v < RAM_DEPTH
                         report "Sequential PC outside 0..4095" severity failure;
                 end if;
@@ -384,12 +385,12 @@ begin
             clk => clk, rst => rst, global_en => global_en,
             reg_write_in => e2_reg_write, mem_to_reg_in => e2_mem_to_reg,
             mem_read_in => e2_mem_read, out_en_in => e2_out_en,
-            load_pc_mem_in => e2_load_pc, is_ret_in => e2_is_ret,
+            load_pc_mem_in => e2_load_pc,
             is_rti_in => e2_is_rti, is_hlt_in => e2_hlt,
             alu_out_in => e2_alu_out, rdst_in => e2_rdst, v_in => e2_v,
             reg_write_out => mem_reg_write, mem_to_reg_out => mem_mem_to_reg,
             mem_read_out => mem_read_resp, out_en_out => mem_out_en,
-            load_pc_mem_out => mem_load_pc, is_ret_out => mem_is_ret,
+            load_pc_mem_out => mem_load_pc,
             is_rti_out => mem_is_rti, is_hlt_out => mem_hlt,
             alu_out_out => mem_alu_out, rdst_out => mem_rdst, v_out => mem_v);
     memory_inst : entity work.memory_stage

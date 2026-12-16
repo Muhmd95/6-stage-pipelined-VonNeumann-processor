@@ -2,6 +2,12 @@
 
 **Single Source of Truth:** `docs/plans/Master_Processor_Architecture.md`. Any major architectural or shared-interface change must be recorded in the Master spec first and mirrored here and in root `AGENTS.md` so all four owners stay synchronized.
 
+## 2026-12-16 — Optimization branch
+
+- Retain changes only after both prediction modes pass and default static ALMs improve (tie-break: fewer registers), with full M10K, zero latches, positive 50 MHz slack and `.sof`. Shared arithmetic/reversible shifter and direct `shift_amount` from ID/EX1.Imm[4:0] passed (690 then 687 ALMs). No ISA or cycle changes.
+- Master §5 and Units 03/06/07/10: drop standalone `is_ret` and `is_call`; retain HDU `is_ret_rti` and RTI restore. CALL check uses `br_c` and `MDATA_PC2`. EX1/EX2 flush kills valid, controls and prediction while the payload advances. Static widths ID/EX1, EX1/EX2, EX2/MEM = 147, 131, 43 bits (684 ALMs).
+- Share the SP ±1 adder, route logic/pass-through through the EX1 adder with a zero operand, and split off the 16-bit shift step (678 → 660 → 642 ALMs). Keep original MEM/WB, RF reads and PC mux after measurement. Final static/dynamic results: [optimization report](../../docs/08_Implementation/optimization_report.md). Quartus 16.1 remains unverified.
+
 ## 2026-12-16 — Integration review `18e1d41` (user decision)
 
 - Master §§1, 6.2, 8: an admitted, unflushed HLT wins even if HW drain starts on its admission edge. No interrupt service before reset; retain the existing HDU/WB logic. Stores do not invalidate prefetched instructions; self-modifying code is unsupported.

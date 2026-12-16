@@ -16,7 +16,7 @@
 --     (Unit 07 literal equation; top-level must qualify it).
 --   * stack_pointer: hold conditions, empty-stack pop (reads 0x000 today),
 --     push underflow past SP=0 (4095 pushes), async reset while halted.
---   * ex2_mem_reg: 44-bit walking patterns, hold on global_en=0,
+--   * ex2_mem_reg: 43-bit walking patterns, hold on global_en=0,
 --     v_in=0 still latches control bits (MEM must qualify by v_out),
 --     async reset while halted.
 --   * ccr boundary: branch_unit ex2_clr_* looped into rtl/execute1/ccr.vhd;
@@ -71,12 +71,12 @@ architecture sim of tb_ex2_edge_cases is
 
     -- ex2_mem_reg
     signal em_rw_i, em_mr_i, em_read_i, em_out_i : std_logic := '0';
-    signal em_loadpc_i, em_ret_i, em_rti_i, em_hlt_i : std_logic := '0';
+    signal em_loadpc_i, em_rti_i, em_hlt_i : std_logic := '0';
     signal em_alu_i   : std_logic_vector(31 downto 0) := (others => '0');
     signal em_rdst_i  : std_logic_vector(2 downto 0) := "000";
     signal em_v_i     : std_logic := '0';
     signal em_rw_o, em_mr_o, em_read_o, em_out_o : std_logic;
-    signal em_loadpc_o, em_ret_o, em_rti_o, em_hlt_o, em_v_o : std_logic;
+    signal em_loadpc_o, em_rti_o, em_hlt_o, em_v_o : std_logic;
     signal em_alu_o   : std_logic_vector(31 downto 0);
     signal em_rdst_o  : std_logic_vector(2 downto 0);
 
@@ -139,12 +139,12 @@ begin
         port map (clk => clk, rst => rst, global_en => global_en,
                   reg_write_in => em_rw_i, mem_to_reg_in => em_mr_i,
                   mem_read_in => em_read_i, out_en_in => em_out_i,
-                  load_pc_mem_in => em_loadpc_i, is_ret_in => em_ret_i,
+                  load_pc_mem_in => em_loadpc_i,
                   is_rti_in => em_rti_i, is_hlt_in => em_hlt_i,
                   alu_out_in => em_alu_i, rdst_in => em_rdst_i, v_in => em_v_i,
                   reg_write_out => em_rw_o, mem_to_reg_out => em_mr_o,
                   mem_read_out => em_read_o, out_en_out => em_out_o,
-                  load_pc_mem_out => em_loadpc_o, is_ret_out => em_ret_o,
+                  load_pc_mem_out => em_loadpc_o,
                   is_rti_out => em_rti_o, is_hlt_out => em_hlt_o,
                   alu_out_out => em_alu_o, rdst_out => em_rdst_o,
                   v_out => em_v_o);
@@ -398,7 +398,7 @@ begin
         rst <= '0'; global_en <= '1';
 
         ------------------------------------------------------------------
-        -- D. ex2_mem_reg (44-bit response register)
+        -- D. ex2_mem_reg (43-bit response register)
         ------------------------------------------------------------------
         rst <= '1';
         wait for 1 ns;
@@ -409,7 +409,7 @@ begin
         rst <= '0';
 
         em_rw_i <= '1'; em_mr_i <= '0'; em_read_i <= '1'; em_out_i <= '0';
-        em_loadpc_i <= '1'; em_ret_i <= '0'; em_rti_i <= '1'; em_hlt_i <= '0';
+        em_loadpc_i <= '1'; em_rti_i <= '1'; em_hlt_i <= '0';
         em_v_i <= '1'; em_rdst_i <= "101";
         walk := x"00000001";
         for idx in 0 to 31 loop

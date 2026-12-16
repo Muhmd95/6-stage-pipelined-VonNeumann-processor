@@ -6,7 +6,7 @@
 -- Instantiates BOTH static (DYNAMIC_PREDICT=false) and dynamic
 -- (DYNAMIC_PREDICT=true) configurations and verifies:
 --   1. Async active-high reset clears all outputs immediately (no clock edge).
---   2. Full 149-bit (static) and 150-bit (dynamic) capture on rising_edge(clk).
+--   2. Full 147-bit (static) and 148-bit (dynamic) capture on rising_edge(clk).
 --   3. Static build hardwires pred_taken_out = '0' even with pred_taken_in = '1'.
 --   4. HW INT uop 1 PC capture (pc_in = pc_reg instead of stale if_id_pc).
 --   5. bubble_e1 = '1' and flush_e1 = '1' clear v and all control outputs.
@@ -39,7 +39,6 @@ architecture sim of tb_id_ex1_reg is
     signal mem_write_in      : std_logic := '0';
     signal out_en_in         : std_logic := '0';
     signal load_pc_mem_in    : std_logic := '0';
-    signal is_ret_in         : std_logic := '0';
     signal is_rti_in         : std_logic := '0';
     signal jump_sel_in       : jump_sel_type := (others => '0');
     signal br_c_in           : std_logic := '0';
@@ -47,7 +46,6 @@ architecture sim of tb_id_ex1_reg is
     signal mem_data_sel_in   : mdata_sel_type := (others => '0');
     signal st_op_in          : std_logic := '0';
     signal push_call_int_in  : std_logic := '0';
-    signal is_call_in        : std_logic := '0';
     signal alu_op_in         : alu_op_type := (others => '0');
     signal ccr_en_in         : ccr_en_type := (others => '0');
     signal in_en_in          : std_logic := '0';
@@ -73,7 +71,6 @@ architecture sim of tb_id_ex1_reg is
     signal s_mem_write_out     : std_logic;
     signal s_out_en_out        : std_logic;
     signal s_load_pc_mem_out   : std_logic;
-    signal s_is_ret_out        : std_logic;
     signal s_is_rti_out        : std_logic;
     signal s_jump_sel_out      : jump_sel_type;
     signal s_br_c_out          : std_logic;
@@ -81,7 +78,6 @@ architecture sim of tb_id_ex1_reg is
     signal s_mem_data_sel_out  : mdata_sel_type;
     signal s_st_op_out         : std_logic;
     signal s_push_call_int_out : std_logic;
-    signal s_is_call_out       : std_logic;
     signal s_alu_op_out        : alu_op_type;
     signal s_ccr_en_out        : ccr_en_type;
     signal s_in_en_out         : std_logic;
@@ -126,13 +122,11 @@ begin
             mem_write_in      => mem_write_in,
             out_en_in         => out_en_in,
             load_pc_mem_in    => load_pc_mem_in,
-            is_ret_in         => is_ret_in,
             is_rti_in         => is_rti_in,
             mem_read_out      => s_mem_read_out,
             mem_write_out     => s_mem_write_out,
             out_en_out        => s_out_en_out,
             load_pc_mem_out   => s_load_pc_mem_out,
-            is_ret_out        => s_is_ret_out,
             is_rti_out        => s_is_rti_out,
             jump_sel_in       => jump_sel_in,
             br_c_in           => br_c_in,
@@ -140,14 +134,12 @@ begin
             mem_data_sel_in   => mem_data_sel_in,
             st_op_in          => st_op_in,
             push_call_int_in  => push_call_int_in,
-            is_call_in        => is_call_in,
             jump_sel_out      => s_jump_sel_out,
             br_c_out          => s_br_c_out,
             mem_addr_sel_out  => s_mem_addr_sel_out,
             mem_data_sel_out  => s_mem_data_sel_out,
             st_op_out         => s_st_op_out,
             push_call_int_out => s_push_call_int_out,
-            is_call_out       => s_is_call_out,
             alu_op_in         => alu_op_in,
             ccr_en_in         => ccr_en_in,
             in_en_in          => in_en_in,
@@ -202,13 +194,11 @@ begin
             mem_write_in      => mem_write_in,
             out_en_in         => out_en_in,
             load_pc_mem_in    => load_pc_mem_in,
-            is_ret_in         => is_ret_in,
             is_rti_in         => is_rti_in,
             mem_read_out      => open,
             mem_write_out     => open,
             out_en_out        => open,
             load_pc_mem_out   => open,
-            is_ret_out        => open,
             is_rti_out        => open,
             jump_sel_in       => jump_sel_in,
             br_c_in           => br_c_in,
@@ -216,14 +206,12 @@ begin
             mem_data_sel_in   => mem_data_sel_in,
             st_op_in          => st_op_in,
             push_call_int_in  => push_call_int_in,
-            is_call_in        => is_call_in,
             jump_sel_out      => open,
             br_c_out          => open,
             mem_addr_sel_out  => open,
             mem_data_sel_out  => open,
             st_op_out         => open,
             push_call_int_out => open,
-            is_call_out       => open,
             alu_op_in         => alu_op_in,
             ccr_en_in         => ccr_en_in,
             in_en_in          => in_en_in,
@@ -290,11 +278,11 @@ begin
                 s_reg_write_out = '0' and s_mem_to_reg_out = '0' and
                 s_mem_read_out = '0' and s_mem_write_out = '0' and
                 s_out_en_out = '0' and s_load_pc_mem_out = '0' and
-                s_is_ret_out = '0' and s_is_rti_out = '0' and
+                s_is_rti_out = '0' and
                 s_jump_sel_out = "00" and s_br_c_out = '0' and
                 s_mem_addr_sel_out = "00" and s_mem_data_sel_out = "00" and
                 s_st_op_out = '0' and s_push_call_int_out = '0' and
-                s_is_call_out = '0' and s_alu_op_out = "0000" and
+                s_alu_op_out = "0000" and
                 s_ccr_en_out = "00" and s_in_en_out = '0' and
                 s_alu_src_b_out = '0' and s_swap_phase_out = '0' and
                 s_is_swap_out = '0' and s_is_hlt_out = '0' and
@@ -313,7 +301,6 @@ begin
             mem_write_in     <= '1';
             out_en_in        <= '1';
             load_pc_mem_in   <= '1';
-            is_ret_in        <= '1';
             is_rti_in        <= '1';
             jump_sel_in      <= "10";
             br_c_in          <= '1';
@@ -321,7 +308,6 @@ begin
             mem_data_sel_in  <= "10";
             st_op_in         <= '1';
             push_call_int_in <= '1';
-            is_call_in       <= '1';
             alu_op_in        <= ALU_PASS_A;
             ccr_en_in        <= CCR_ZNC;
             in_en_in         <= '1';
@@ -354,7 +340,7 @@ begin
         );
         rst <= '0';
 
-        -- 2. Full 149-bit (static) / 150-bit (dynamic) capture
+        -- 2. Full 147-bit (static) / 148-bit (dynamic) capture
         drive_full_pattern;
         wait until rising_edge(clk);
         wait for 1 ns;
@@ -362,14 +348,13 @@ begin
         expect_bool(
             s_mem_read_out = '1' and s_mem_write_out = '1' and
             s_out_en_out = '1' and s_load_pc_mem_out = '1' and
-            s_is_ret_out = '1' and s_is_rti_out = '1',
+            s_is_rti_out = '1',
             "cap_mem"
         );
         expect_bool(
             s_jump_sel_out = "10" and s_br_c_out = '1' and
             s_mem_addr_sel_out = "01" and s_mem_data_sel_out = "10" and
-            s_st_op_out = '1' and s_push_call_int_out = '1' and
-            s_is_call_out = '1',
+            s_st_op_out = '1' and s_push_call_int_out = '1',
             "cap_ex2"
         );
         expect_bool(
@@ -404,14 +389,12 @@ begin
         mem_write_in     <= '1';
         out_en_in        <= '0';
         load_pc_mem_in   <= '0';
-        is_ret_in        <= '0';
         is_rti_in        <= '0';
         br_c_in          <= '0';
         mem_addr_sel_in  <= MADDR_SP;
         mem_data_sel_in  <= MDATA_INT;
         st_op_in         <= '1';
         push_call_int_in <= '1';
-        is_call_in       <= '0';
         is_hlt_in        <= '0';
         int_op_in        <= INT_HW;
         pc_in            <= x"123"; -- pc_reg.pc_out selected by top-level mux

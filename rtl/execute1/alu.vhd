@@ -16,9 +16,8 @@
 --   c_out = carry-out for ADD/INC, borrow for SUB ('1' iff a < b unsigned),
 --           last bit shifted out for SHL, '0' for SHR.
 --
--- 33-bit intermediates are used for ADD/SUB/INC/SHL so that the carry is a
--- single bit of one carry chain, and so that SHL needs no out-of-range index
--- (a(32-shamt) is written as wide(32), which is '0' when shamt = 0).
+-- One arithmetic chain and one left shifter with a carry bit. Reversing
+-- the input and output of the shifter implements a logical right shift.
 --
 -- Self-checking testbench: sim/tb_agent3/tb_alu.vhd
 --=============================================================================
@@ -34,6 +33,7 @@ entity alu is
         alu_op : in  alu_op_type;
         a      : in  word_type;
         b      : in  word_type;
+        shift_amount : in std_logic_vector(4 downto 0);
         result : out word_type;
         z_out  : out std_logic;
         n_out  : out std_logic;
@@ -42,78 +42,86 @@ entity alu is
 end entity alu;
 
 architecture rtl of alu is
+    function reverse_bits(value : word_type) return word_type is
+        variable reversed : word_type;
+    begin
+        for i in value'range loop
+            reversed(i) := value(value'high - i);
+        end loop;
+        return reversed;
+    end function;
 
 begin
 
     -- Explicit sensitivity list (no process(all)); every variable is defaulted
     -- before the case so no path can infer a latch.
-    p_alu : process (a, b, alu_op)
-        variable shamt : integer range 0 to 31;
+    p_alu : process (a, b, alu_op, shift_amount)
+        variable shamt : integer range 0 to 15;
         variable r     : word_type;
         variable c_int : std_logic;
-        variable wide  : unsigned(32 downto 0);
+        variable wide, shifted : unsigned(32 downto 0);
+        variable a_eff, b_eff : word_type;
+        variable shift_in : unsigned(32 downto 0);
+        variable cin : unsigned(0 downto 0);
     begin
-        r     := (others => '0');
         c_int := '0';
-        wide  := (others => '0');
-        -- Allow reset to settle; keep numeric_std diagnostics after startup.
+        -- For logic and pass-through operations one addend is zero. This
+        -- leaves only the shifter and the sum to select at the output.
+        a_eff := (others => '0');
+        b_eff := (others => '0');
+        cin := "0";
+        case alu_op is
+            when ALU_ADD | ALU_SUB | ALU_INC | ALU_PASS_A => a_eff := a;
+            when ALU_AND => a_eff := a and b;
+            when ALU_NOT => a_eff := not a;
+            when others => null;
+        end case;
+        case alu_op is
+            when ALU_ADD | ALU_PASS_B => b_eff := b;
+            when ALU_SUB =>
+                b_eff := not b;
+                cin := "1";
+            when ALU_INC => cin := "1";
+            when others => null;
+        end case;
+        wide := ('0' & unsigned(a_eff)) + ('0' & unsigned(b_eff)) + cin;
+        -- Unused payloads can be unknown; only shifts consume this field.
         -- synthesis translate_off
-        if now = 0 ns and is_x(b(4 downto 0)) then
+        if is_x(shift_amount) and alu_op /= ALU_SHL and alu_op /= ALU_SHR then
             shamt := 0;
         else
         -- synthesis translate_on
-            shamt := to_integer(unsigned(b(4 downto 0)));
+            shamt := to_integer(unsigned(shift_amount(3 downto 0)));
         -- synthesis translate_off
         end if;
         -- synthesis translate_on
 
+        -- Combine direction and the 16-bit step before the smaller shifts.
+        shift_in := unsigned('0' & a);
+        if alu_op = ALU_SHR then
+            shift_in := unsigned('0' & reverse_bits(a));
+        end if;
+        if shift_amount(4) = '1' then
+            shift_in := shift_left(shift_in, 16);
+        end if;
+        shifted := shift_left(shift_in, shamt);
+
+        r := std_logic_vector(wide(31 downto 0));
         case alu_op is
-
-            when ALU_ADD =>
-                wide  := ('0' & unsigned(a)) + ('0' & unsigned(b));
-                r     := std_logic_vector(wide(31 downto 0));
-                c_int := wide(32);
-
-            when ALU_SUB =>
-                -- C = borrow: '1' when a < b (unsigned).
-                -- If the TA wants "carry" as not-borrow, only this line changes.
-                wide  := ('0' & unsigned(a)) - ('0' & unsigned(b));
-                r     := std_logic_vector(wide(31 downto 0));
-                c_int := wide(32);
-
-            when ALU_AND =>
-                r := a and b;
-
-            when ALU_NOT =>
-                r := not a;
-
-            when ALU_INC =>
-                wide  := ('0' & unsigned(a)) + to_unsigned(1, 33);
-                r     := std_logic_vector(wide(31 downto 0));
-                c_int := wide(32);
-
-            when ALU_PASS_B =>
-                r := b;
-
-            when ALU_PASS_A =>
-                r := a;
-
+            when ALU_ADD | ALU_INC => c_int := wide(32);
+            when ALU_SUB => c_int := not wide(32); -- unsigned borrow for SUB/CMP
             when ALU_SHL =>
-                r     := std_logic_vector(shift_left(unsigned(a), shamt));
-                wide  := shift_left(unsigned('0' & a), shamt);
-                c_int := wide(32);   -- == a(32-shamt); '0' when shamt = 0
+                r     := std_logic_vector(shifted(31 downto 0));
+                c_int := shifted(32);
 
             when ALU_SHR =>
-                r     := std_logic_vector(shift_right(unsigned(a), shamt));
+                r     := reverse_bits(std_logic_vector(shifted(31 downto 0)));
                 c_int := '0';        -- never latched: SHR uses ccr_en = "10"
 
             when ALU_SETC =>
-                r     := (others => '0');
                 c_int := '1';
 
-            when others =>
-                r     := (others => '0');
-                c_int := '0';
+            when others => null;
 
         end case;
 

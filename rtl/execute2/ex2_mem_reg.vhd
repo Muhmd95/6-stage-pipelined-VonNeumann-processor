@@ -12,7 +12,6 @@ entity ex2_mem_reg is
         mem_read_in     : in  std_logic;
         out_en_in       : in  std_logic;
         load_pc_mem_in  : in  std_logic;
-        is_ret_in       : in  std_logic;
         is_rti_in       : in  std_logic;
         is_hlt_in       : in  std_logic;
         alu_out_in      : in  word_type;
@@ -23,7 +22,6 @@ entity ex2_mem_reg is
         mem_read_out    : out std_logic;
         out_en_out      : out std_logic;
         load_pc_mem_out : out std_logic;
-        is_ret_out      : out std_logic;
         is_rti_out      : out std_logic;
         is_hlt_out      : out std_logic;
         alu_out_out     : out word_type;
@@ -34,7 +32,7 @@ end entity ex2_mem_reg;
 
 architecture rtl of ex2_mem_reg is
     signal reg_write_q, mem_to_reg_q, mem_read_q, out_en_q : std_logic;
-    signal load_pc_mem_q, is_ret_q, is_rti_q, is_hlt_q    : std_logic;
+    signal load_pc_mem_q, is_rti_q, is_hlt_q    : std_logic;
     signal v_q : std_logic;
     signal alu_out_q : word_type;
     signal rdst_q : reg_id_type;
@@ -47,7 +45,6 @@ begin
             mem_read_q <= '0';
             out_en_q <= '0';
             load_pc_mem_q <= '0';
-            is_ret_q <= '0';
             is_rti_q <= '0';
             is_hlt_q <= '0';
             alu_out_q <= (others => '0');
@@ -60,7 +57,6 @@ begin
                 mem_read_q <= mem_read_in;
                 out_en_q <= out_en_in;
                 load_pc_mem_q <= load_pc_mem_in;
-                is_ret_q <= is_ret_in;
                 is_rti_q <= is_rti_in;
                 is_hlt_q <= is_hlt_in;
                 alu_out_q <= alu_out_in;
@@ -75,7 +71,6 @@ begin
     mem_read_out <= mem_read_q;
     out_en_out <= out_en_q;
     load_pc_mem_out <= load_pc_mem_q;
-    is_ret_out <= is_ret_q;
     is_rti_out <= is_rti_q;
     is_hlt_out <= is_hlt_q;
     alu_out_out <= alu_out_q;

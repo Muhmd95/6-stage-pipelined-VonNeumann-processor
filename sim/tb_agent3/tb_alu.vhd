@@ -8,6 +8,7 @@
 
 library ieee;
 use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
 use work.tb_pkg.all;
 
 entity tb_alu is
@@ -28,6 +29,7 @@ architecture sim of tb_alu is
 
     signal a      : std_logic_vector(31 downto 0) := (others => '0');
     signal b      : std_logic_vector(31 downto 0) := (others => '0');
+    signal shift_amount : std_logic_vector(4 downto 0) := (others => '0');
     signal alu_op : std_logic_vector(3 downto 0)  := (others => '0');
     signal result : std_logic_vector(31 downto 0);
     signal z_out  : std_logic;
@@ -41,6 +43,7 @@ begin
             alu_op => alu_op,
             a      => a,
             b      => b,
+            shift_amount => shift_amount,
             result => result,
             z_out  => z_out,
             n_out  => n_out,
@@ -48,6 +51,9 @@ begin
         );
 
     stim : process
+        constant pattern : unsigned(31 downto 0) := x"951D0CA7";
+        variable left_v, right_v : unsigned(31 downto 0);
+        variable carry_v : std_logic;
         procedure apply (constant aa, bb   : in std_logic_vector(31 downto 0);
                          constant op       : in std_logic_vector(3 downto 0);
                          constant er       : in std_logic_vector(31 downto 0);
@@ -55,7 +61,12 @@ begin
                          constant nm       : in string) is
         begin
             a      <= aa;
-            b      <= bb;
+            shift_amount <= bb(4 downto 0);
+            if op = ALU_SHL or op = ALU_SHR then
+                b <= not bb; -- A shift must ignore the operand mux.
+            else
+                b <= bb;
+            end if;
             alu_op <= op;
             wait for 1 ns;
             check_slv(result, er, nm & " result");
@@ -95,6 +106,7 @@ begin
         -- INC -----------------------------------------------------------------
         apply(x"FFFFFFFF", x"00000000", ALU_INC, x"00000000", '1', '0', '1', "INC FFFFFFFF");
         apply(x"00000001", x"00000000", ALU_INC, x"00000002", '0', '0', '0', "INC 1");
+        apply(x"FFFFFFFF", x"DEADBEEF", ALU_INC, x"00000000", '1', '0', '1', "INC ignores B");
 
         -- Pass-through --------------------------------------------------------
         apply(x"11111111", x"22222222", ALU_PASS_A, x"11111111", '0', '0', '0', "PASS_A");
@@ -109,6 +121,21 @@ begin
         -- SHR: logical, carry never latched because ccr_en = "10" -------------
         apply(x"80000000", x"0000001F", ALU_SHR, x"00000001", '0', '0', '0', "SHR by 31");
         apply(x"FFFFFFFF", x"00000004", ALU_SHR, x"0FFFFFFF", '0', '0', '0', "SHR by 4");
+
+        -- Check all shift distances against a repeated single-bit shift.
+        -- The pattern has both end bits set so neither expected word is zero.
+        left_v := pattern;
+        right_v := pattern;
+        carry_v := '0';
+        for i in 0 to 31 loop
+            apply(std_logic_vector(pattern), std_logic_vector(to_unsigned(i, 32)),
+                  ALU_SHL, std_logic_vector(left_v), '0', left_v(31), carry_v, "SHL sweep");
+            apply(std_logic_vector(pattern), std_logic_vector(to_unsigned(i, 32)),
+                  ALU_SHR, std_logic_vector(right_v), '0', right_v(31), '0', "SHR sweep");
+            carry_v := left_v(31);
+            left_v := left_v(30 downto 0) & '0';
+            right_v := '0' & right_v(31 downto 1);
+        end loop;
 
         -- SETC ----------------------------------------------------------------
         apply(x"12345678", x"87654321", ALU_SETC, x"00000000", '1', '0', '1', "SETC");

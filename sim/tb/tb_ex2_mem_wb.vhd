@@ -53,10 +53,10 @@ begin
     ex2_mem_inst : entity work.ex2_mem_reg
         port map (clk => clk, rst => rst, global_en => en, reg_write_in => reg_we,
                   mem_to_reg_in => reg_we, mem_read_in => rd, out_en_in => out_en,
-                  load_pc_mem_in => load_pc, is_ret_in => ret, is_rti_in => rti,
+                  load_pc_mem_in => load_pc, is_rti_in => rti,
                   is_hlt_in => hlt, alu_out_in => alu, rdst_in => "101", v_in => valid,
                   reg_write_out => mem_we, mem_to_reg_out => mem_sel, mem_read_out => mem_read,
-                  out_en_out => mem_out, load_pc_mem_out => mem_load_pc, is_ret_out => open,
+                  out_en_out => mem_out, load_pc_mem_out => mem_load_pc,
                   is_rti_out => mem_rti, is_hlt_out => mem_hlt, alu_out_out => mem_alu,
                   rdst_out => mem_dest, v_out => mem_v);
     memory_inst : entity work.memory_stage

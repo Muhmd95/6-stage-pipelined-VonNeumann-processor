@@ -7,7 +7,7 @@
 - `rtl/execute2/ex2_mem_reg.vhd`
 - *(EX2 RAM request muxes documented in §5 reside in `rtl/top/processor_top.vhd`)*
 
-**Stage summary:** Computes effective memory/branch addresses (`E2_add`), resolves conditional/unconditional branches and unified `mispredict`, computes `PC + {0, 1, 2}`, updates `SP`, drives combinational RAM requests directly to `memory_stage` (bypassing `EX2/MEM`), and latches only response-side metadata into the revised 44-bit `EX2/MEM` register. **EX2 never stalls.**
+**Stage summary:** Computes effective memory/branch addresses (`E2_add`), resolves conditional/unconditional branches and unified `mispredict`, computes `PC + {0, 1, 2}`, updates `SP`, drives combinational RAM requests directly to `memory_stage` (bypassing `EX2/MEM`), and latches only response-side metadata into the 43-bit `EX2/MEM` register. **EX2 never stalls.**
 
 ---
 
@@ -110,41 +110,38 @@ ex2_target <= br_dst when (not DYNAMIC_PREDICT) or (branch_taken = '1') else pc_
 | `st_op` | in | `std_logic` | — | `ex1_ex2_reg.st_op_out` (`'1'` for `PUSH/POP/CALL/RET/RTI/INT µ1`) |
 | `push_call_int` | in | `std_logic` | — | `ex1_ex2_reg.push_call_int_out` (`'1'`=decrement/push, `'0'`=increment/pop) |
 | `sp_out` | out | `std_logic_vector(31 downto 0)` | `x"00000FFF"` | To `processor_top` waveform (`SP`) |
-| `sp_mem_addr` | out | `std_logic_vector(11 downto 0)` | `x"FFF"` | To EX2 `MemAddress_sel = "01"` |
+| `sp_mem_addr` | out | `std_logic_vector(11 downto 0)` | combinational | To EX2 `MemAddress_sel = "01"` |
 
 ### Equations
 
 ```vhdl
-sp_plus1  <= std_logic_vector(unsigned(sp_q) + 1);
-sp_minus1 <= std_logic_vector(unsigned(sp_q) - 1);
+-- One 32-bit adder; step is FFFFFFFF for push and 00000001 for pop.
+sp_step <= (0 => '1', others => push_call_int);
+sp_next <= std_logic_vector(unsigned(sp_q) + unsigned(sp_step));
 
 -- PUSH/CALL/INT µ1 write at old SP, then commit SP <= SP - 1.
 -- POP/RET/RTI increment first, so they address (old SP + 1) and commit SP <= SP + 1!
-sp_mem_addr <= sp_q(11 downto 0) when push_call_int = '1' else sp_plus1(11 downto 0);
+sp_mem_addr <= sp_q(11 downto 0) when push_call_int = '1' else sp_next(11 downto 0);
 sp_out      <= sp_q;
 
 -- Sequential on rising_edge(clk):
 -- Reset: sp_q <= SP_INIT (x"00000FFF" = 4095)
 -- When global_en = '1' and ex2_v = '1' and st_op = '1':
-if push_call_int = '1' then
-    sp_q <= sp_minus1;
-else
-    sp_q <= sp_plus1;
-end if;
+sp_q <= sp_next;
 ```
 
 ---
 
-## 4. `rtl/execute2/ex2_mem_reg.vhd` — Revised EX2/MEM Register (44 bits)
+## 4. `rtl/execute2/ex2_mem_reg.vhd` — Revised EX2/MEM Register (43 bits)
 
 **Key change vs. Phase 1:** `m_address` (32) and `m_data` (32) are **removed** (−64 FFs) because EX2 drives RAM directly. `mem_read` is kept strictly as a **response-side qualifier** (never replayed to RAM). **Never stalls; only cleared by `rst`.**
 
-### Exact Field Map (Total = 44 FFs)
+### Exact Field Map (43 bits)
 
 | Group | Fields | Bits | Input Source |
 |---|---|---:|---|
 | **WB** | `reg_write`, `mem_to_reg` | 2 | `ex1_ex2_reg` |
-| **MEM response** | `mem_read`, `out_en`, `load_pc_mem`, `is_ret`, `is_rti` | 5 | `ex1_ex2_reg` |
+| **MEM response** | `mem_read`, `out_en`, `load_pc_mem`, `is_rti` | 4 | `ex1_ex2_reg` |
 | **HLT** | `is_hlt` | 1 | `ex1_ex2_reg` |
 | **Data & ID** | `alu_out[31:0]`, `rdst[2:0]`, `v` (1) | 36 | `ex1_ex2_reg` |
 

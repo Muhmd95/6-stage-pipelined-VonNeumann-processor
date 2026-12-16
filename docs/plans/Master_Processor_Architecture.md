@@ -72,8 +72,8 @@ Register IDs occupy the low 3 bits of each 5-bit field (`Ra[2:0]`, `Rb[2:0]`, `R
 | `0011` | `NOT` | `~A` | — | `NOT` |
 | `0100` | `INC` | `A + 1` | Carry-out | `INC` |
 | **`0101`** | **`PASS_B`** | **`B`** | — | **`LDM`, `OUT`, `LDD`, `STD`, `JZ/JN/JC/JMP/CALL`, `SWAP` Phase 0 (`swap_sel = 0`)** |
-| `0110` | `SHL` | `A << B[4:0]` | Last bit shifted out (`0` if shift = 0) | `SHL` |
-| `0111` | `SHR` | `A >> B[4:0]` (logical) | — | `SHR` |
+| `0110` | `SHL` | `A << Imm[4:0]` | Last bit shifted out (`0` if shift = 0) | `SHL` |
+| `0111` | `SHR` | `A >> Imm[4:0]` (logical) | — | `SHR` |
 | **`1101`** | **`PASS_A`** | **`A`** | — | **`MOV`, `SWAP` Phase 1 (`swap_sel = 1`)** |
 | `1001` | `SETC` | — | `'1'` | `SETC` |
 
@@ -178,6 +178,10 @@ No multi-kind RAM tag register is needed. Every `q` (`Read data`) appearing afte
 
 ## 5. Stage Responsibilities & Pipeline Registers
 
+**EX1 (2026-12-16):** The ALU shares one arithmetic chain (logic and pass operations add zero) and one reversible shifter with a separate 16-bit step. Its `shift_amount[4:0]` comes from `ID/EX1.Imm[4:0]` independently of `b`; all ISA shift amounts are immediate.
+
+**Pipeline cleanup:** No separate `is_call` or `is_ret` fields. Preserve `is_ret_rti` and `is_rti`; recognize CALL by `br_c` and `MDATA_PC2`. Flush kills EX1/EX2 valid, prediction and controls; the 113-bit payload (PC, operands, result, INT_op, Rdst) advances on every enabled edge and is ignored when invalid.
+
 ### 5.1 Stage Summary
 
 - **IF:** Selects `next_pc`, arbitrates RAM address against EX2, maintains `PC_reg`, `fetch_granted`, and `boot_st`.
@@ -185,7 +189,7 @@ No multi-kind RAM tag register is needed. Every `q` (`Read data`) appearing afte
 - **EX1:** Applies 3-tap operand forwarding (`EX1/EX2`, `EX2/MEM`, `MEM/WB`) to `R1` and `R2`; selects `ALUSrcB_Sel` (`R2_fwd` vs `Imm`); executes 4-bit `Alu_Op[3:0]`; updates `CCR` via `CCR_en`; muxes `IN_Port` via `IN_en` into `Alu_out`; selects destination via `swap_sel = swap_phase AND is_swap` (`0 → Rdst`, `1 → Rb`) before `EX1/EX2.Rdst`; latches **forwarded** `R1_fwd` and `R2_fwd` into `EX1/EX2`.
 - **EX2:**
   - Unified adder: `E2_add = (E2_BaseSel ? R1_fwd : 0) + Alu_out`, where `E2_BaseSel = NOT Br_c`.
-  - Stack pointer: `PUSH`/`CALL`/`INT µ1` address `SP` then commit `SP ← SP − 1`; `POP`/`RET`/`RTI` address `SP + 1` then commit `SP ← SP + 1`.
+  - Stack pointer: one adder selects a 32-bit step of −1 or +1. `PUSH`/`CALL`/`INT µ1` address `SP` then commit `SP ← SP − 1`; `POP`/`RET`/`RTI` address `SP + 1` then commit `SP ← SP + 1`.
   - Branch resolution: evaluates `Z`/`N`/`C`/`1` under `Jump_sel` & `Br_c` → `branch_taken`; clears only the tested flag on a valid taken `JZ`/`JN`/`JC` (younger valid EX1 flag write wins same-bit edge conflict); computes `PC_add = PC + {0, 1, 2}` from `INT_op[1:0]` (`01 → +0`, `10/11 → +1`, `00 → +2`).
   - Drives combinational `ex2_m_address`, `ex2_m_data`, `MemRead`, `MemWrite` directly to RAM.
 - **MEM:** Routes synchronous RAM output `q` to `MEM/WB`, `next_pc` (`LOAD_PC_MEM`), and `CCR` (`RTI`); latches `OUT_Reg ← EX2_MEM.Alu_out` when `EX2_MEM.V AND EX2_MEM.OUT_en`.
@@ -198,9 +202,9 @@ All five pipeline registers (`IF/ID`, `ID/EX1`, `EX1/EX2`, `EX2/MEM`, `MEM/WB`) 
 | Register | Fields (bits) | Width (static) |
 |---|---|---:|
 | **IF/ID** | `Instruction` (32), `PC` (12), `V` (1) | **45** |
-| **ID/EX1** | WB (2), MEM (6), EX2 (10), EX1 (10: `Alu_Op[3:0]`, `CCR_en[1:0]`, `IN_en`, `ALUSrcB_Sel`, `swap_phase`, `is_swap`), `is_HLT` (1), `PC` (12), `R1` (32), `R2` (32), `Imm` (32), `Rsrc1` (3), `Rsrc2` (3), `Rdst` (3), `INT_op` (2), `V` (1) *(+1 `pred_taken` if dynamic)* | **149** |
-| **EX1/EX2** | Named ports (`DYNAMIC_PREDICT` generic): WB (2), MEM (6), EX2 (10), `is_HLT` (1), `PC` (12), `R1_fwd` (32), `R2_fwd` (32), `Alu_out` (32), `INT_op` (2), `Rdst` (3), `V` (1) *(+1 `pred_taken` if dynamic)* | **133** |
-| **EX2/MEM** | WB (2), MEM response (5: `MemRead`, `OUT_en`, `LOAD_PC_MEM`, `RET`, `RTI`), `is_HLT` (1), `Alu_out` (32), `Rdst` (3), `V` (1) | **44** |
+| **ID/EX1** | WB (2), MEM (5), EX2 (9), EX1 (10: `Alu_Op[3:0]`, `CCR_en[1:0]`, `IN_en`, `ALUSrcB_Sel`, `swap_phase`, `is_swap`), `is_HLT` (1), `PC` (12), `R1` (32), `R2` (32), `Imm` (32), `Rsrc1` (3), `Rsrc2` (3), `Rdst` (3), `INT_op` (2), `V` (1) *(+1 `pred_taken` if dynamic)* | **147** |
+| **EX1/EX2** | Named ports (`DYNAMIC_PREDICT` generic): WB (2), MEM (5), EX2 (9), `is_HLT` (1), `PC` (12), `R1_fwd` (32), `R2_fwd` (32), `Alu_out` (32), `INT_op` (2), `Rdst` (3), `V` (1) *(+1 `pred_taken` if dynamic)* | **131** |
+| **EX2/MEM** | WB (2), MEM response (4: `MemRead`, `OUT_en`, `LOAD_PC_MEM`, `RTI`), `is_HLT` (1), `Alu_out` (32), `Rdst` (3), `V` (1) | **43** |
 | **MEM/WB** | WB (2), `is_HLT` (1), `Read_data` (32), `Alu_out` (32), `Rdst` (3), `V` (1) | **71** |
 
 ---

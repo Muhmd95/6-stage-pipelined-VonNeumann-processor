@@ -113,6 +113,10 @@ Show **ONLY** the main signals cleanly in `processor_top.do`:
   - Screenshot saved for static build (and dynamic build if different).
 - [ ] Phase 2 Report includes: (1) design changes since Phase 1 with justifications (`rising-edge` M10K + `next_pc`/`EX2` bypass, 4-bit `Alu_Op`, 1-FF `SWAP` + `swap_fwd_inhibit`, `R0` GP, `HLT` in WB, `CALL` `PC+2`, 32-bit Word 2), and (2) pipeline hazards & measured penalties.
 
+### Optimization checkpoint (2026-12-18; `optimization` from `2eba0d5`)
+
+The default static fit is **542 ALMs, 515 registers**; dynamic is **562 ALMs, 526 registers**. Both use two DSP blocks and four RF MLABs. The shared 4096 × 32 RAM still uses 16 M10Ks (131,072 bits). Static and dynamic RTL regressions passed. See the [optimization report](../08_Implementation/optimization_report.md) for timing, per-change results and verification limits.
+
 ### Optimization checkpoint (2026-12-16; `optimization` from `1cb672b`)
 
 The [optimization report](../08_Implementation/optimization_report.md) records the default static fit (642 ALMs, 742 registers), dynamic fit (658 ALMs, 742 registers), timing, regression and rejected experiments. The earlier integration checkpoint below is the comparison baseline.

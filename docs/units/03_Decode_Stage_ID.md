@@ -124,7 +124,11 @@
 
 - **`R0`–`R7` are ALL normal general-purpose read/write registers** (`R0` is **NOT** hardwired zero!).
 - **Write (first half of cycle):** on `falling_edge(clk)`, if `global_en = '1'` and `wb_we = '1'`, write `regs(to_integer(unsigned(wb_addr))) <= wb_data`. On `rst = '1'`, clear all 8 registers to `0`.
-- **Read (second half of cycle):** purely combinational (`r1_data <= regs(to_integer(unsigned(rsrc1_addr)))`, `r2_data <= regs(to_integer(unsigned(rsrc2_addr)))`). Because the write commits at `falling_edge(clk)`, an instruction in ID reads the newly written register value before the ending `rising_edge(clk)` latches `ID/EX1` (**0 extra ALMs**).
+- **Read (second half of cycle):** both ports are combinational. An instruction in ID sees the falling-edge write before the ending `rising_edge(clk)` latches `ID/EX1`.
+
+**2026-12-18 implementation:** `valid_q` resets asynchronously to zero. For each port, return zero if its word is invalid, otherwise `last_data_q` on an address match with `last_addr_q`, otherwise the addressed `data_q` word. The bypass captures only an enabled falling-edge write, stays stable across holds and disabled writes, and resets asynchronously. `MLAB, no_rw_check` is safe only with this bypass: the colliding memory output is never selected. Two 8 × 32 asynchronous-read MLAB copies supply the ports; the shared 4096 × 32 program/data RAM remains separate. Reset masks stale backing data until that word is rewritten.
+
+The eight debug outputs mirror the same committed writes and asynchronous reset. Fixed-address taps directly on `data_q` prevent MLAB inference. Quartus prunes the mirror when `de1soc_top` leaves these outputs open. `tb_register_file` checks both actual read ports independently of the mirror, including after a second write displaces the bypass and after a reset between edges.
 
 ---
 

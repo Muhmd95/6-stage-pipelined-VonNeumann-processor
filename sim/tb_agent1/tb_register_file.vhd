@@ -156,6 +156,16 @@ begin
         check_word(r6_dbg, PATTERNS(6), "dbg_r6");
         check_word(r7_dbg, PATTERNS(7), "dbg_r7");
 
+        -- Check the actual read paths independently of the debug outputs.
+        -- R7 is the most recent write; R0..R6 must come from storage.
+        for i in 0 to 7 loop
+            rsrc1_addr <= std_logic_vector(to_unsigned(i, REG_ID_W));
+            rsrc2_addr <= std_logic_vector(to_unsigned(7 - i, REG_ID_W));
+            wait for 1 ns;
+            check_word(r1_data, PATTERNS(i), "stored_a_r" & integer'image(i));
+            check_word(r2_data, PATTERNS(7 - i), "stored_b_r" & integer'image(7 - i));
+        end loop;
+
         -- 3. Dual combinational reads (distinct and identical addresses, no clk)
         rsrc1_addr <= "000"; -- R0
         rsrc2_addr <= "111"; -- R7
@@ -175,9 +185,11 @@ begin
         wb_we   <= '0';
         wb_addr <= "011"; -- R3
         wb_data <= x"DEADBEEF";
+        rsrc1_addr <= "011";
         wait until falling_edge(clk);
         wait for 1 ns;
         check_word(r3_dbg, PATTERNS(3), "we_disabled_holds_r3");
+        check_word(r1_data, PATTERNS(3), "we_disabled_read_r3");
 
         -- 5. global_en = '0' (HLT freeze) must block writes even with wb_we = '1'
         wait until rising_edge(clk);
@@ -186,9 +198,11 @@ begin
         wb_we     <= '1';
         wb_addr   <= "000"; -- R0
         wb_data   <= x"BAD00000";
+        rsrc2_addr <= "000";
         wait until falling_edge(clk);
         wait for 1 ns;
         check_word(r0_dbg, PATTERNS(0), "hlt_freeze_blocks_r0_write");
+        check_word(r2_data, PATTERNS(0), "hlt_freeze_read_r0");
 
         -- 6. Same-cycle overwrite (WB->ID) on R3 when global_en = '1'
         wait until rising_edge(clk);
@@ -207,6 +221,17 @@ begin
         check_word(r1_data, x"CAFEBABE", "overwrite_post_fall_r1");
         check_word(r2_data, x"CAFEBABE", "overwrite_post_fall_r2");
 
+        -- Change WB without committing, then write another register. Both
+        -- ports must keep reading the overwrite after the bypass moves on.
+        wb_addr <= "100";
+        wb_data <= x"DEADBEEF";
+        wait for 1 ns;
+        check_word(r1_data, x"CAFEBABE", "committed_not_live_wb");
+        wait until falling_edge(clk);
+        wait for 1 ns;
+        check_word(r1_data, x"CAFEBABE", "overwrite_stored_a");
+        check_word(r2_data, x"CAFEBABE", "overwrite_stored_b");
+
         -- 7. Async reset overrides global_en = '0' (HLT wake) without clock edge
         wait until rising_edge(clk);
         wait for 1 ns;
@@ -222,7 +247,36 @@ begin
         check_word(r5_dbg, ZERO_W, "async_rst_hlt_r5");
         check_word(r6_dbg, ZERO_W, "async_rst_hlt_r6");
         check_word(r7_dbg, ZERO_W, "async_rst_hlt_r7");
+        check_word(r1_data, ZERO_W, "async_rst_read_a");
+        check_word(r2_data, ZERO_W, "async_rst_read_b");
         rst <= '0';
+
+        -- Release reset between edges. Refilling one word must never expose
+        -- the old contents of another word through either read port.
+        global_en <= '1';
+        wb_we <= '1';
+        wb_addr <= "000";
+        wb_data <= x"FEDCBA98";
+        rsrc1_addr <= "000";
+        wait for 1 ns;
+        check_word(r1_data, ZERO_W, "reset_release_before_write");
+        check_word(r2_data, ZERO_W, "reset_release_old_r3");
+        wait until falling_edge(clk);
+        wb_we <= '0';
+        wait for 1 ns;
+        check_word(r0_dbg, x"FEDCBA98", "refilled_debug_r0");
+        for i in 1 to 7 loop
+            rsrc2_addr <= std_logic_vector(to_unsigned(i, REG_ID_W));
+            wait for 1 ns;
+            check_word(r1_data, x"FEDCBA98", "refilled_r0_a");
+            check_word(r2_data, ZERO_W, "stale_b_r" & integer'image(i));
+            rsrc1_addr <= rsrc2_addr;
+            rsrc2_addr <= "000";
+            wait for 1 ns;
+            check_word(r1_data, ZERO_W, "stale_a_r" & integer'image(i));
+            check_word(r2_data, x"FEDCBA98", "refilled_r0_b");
+            rsrc1_addr <= "000";
+        end loop;
 
         if errors_v = 0 then
             report "PASS: tb_register_file (" & integer'image(checks_v) & " checks, 0 errors)" severity note;

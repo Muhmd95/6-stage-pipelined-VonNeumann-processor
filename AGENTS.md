@@ -47,6 +47,7 @@ The user explicitly reaffirmed these Master choices on 2026-12-15 (recorded in `
 
 ## RTL and evidence limits
 
+- **2026-12-18 area pass:** Unit 03 implements asynchronous RF reset with per-word validity, clearing the last-write bypass and debug state. Invalid MLAB data must never be visible. Both ports use the committed falling-edge write on a collision. Unit 06 uses combinational DSP products for the low four shift bits; preserve all shift distances and SHL carry.
 - **2026-12-16 optimization:** EX1 `shift_amount` comes directly from the low five ID/EX1 immediate bits. Require both-mode regression and a strictly better default static fit (ALMs, then registers) for each retained change.
 - ID/EX1, EX1/EX2 and EX2/MEM carry 147, 131 and 43 static bits. No separate `is_call`/`is_ret`; retain `is_ret_rti` and `is_rti`. EX1/EX2 flush clears valid, prediction and controls; ignore the advancing 113-bit payload when invalid. Asynchronous reset still clears every field.
 

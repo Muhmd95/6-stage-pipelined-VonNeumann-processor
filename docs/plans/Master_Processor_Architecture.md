@@ -27,7 +27,7 @@
   - **I/O & control ports:** `IN_Port[31:0]`, `OUT_Port[31:0]` (via `OUT_Reg`), `HWINT_IN` (`INTR.IN`), `Rst` (`RESET.IN`), `clk`.
 - **Clocking & reset contract:**
   - **All pipeline registers, PC, SP, CCR, OUT_Reg, HDU/FSM state, and the M10K RAM** use **`rising_edge(clk)`** (one ungated clock; `Global_EN` is a register/RAM enable controlled by `HLT`, never a clock gate).
-  - **Register File only:** half-cycle split — writes on **`falling_edge(clk)`** (first half of cycle) and reads combinationally (second half before `ID/EX1` rising edge), resolving same-cycle WB-write / ID-read with zero extra ALMs.
+  - **Register File only:** half-cycle split — writes on **`falling_edge(clk)`** (first half of cycle) and reads combinationally (second half before `ID/EX1` rising edge). Both ports bypass the last committed write, never a pending WB input. Asynchronous reset invalidates every word and clears the bypass and debug state, so all architectural reads are zero until rewritten. The unobservable backing MLAB bits need no reset.
   - **Reset policy (uniform across all RTL):** **asynchronous active-high `rst`** (`if rst = '1' then ... elsif rising_edge(clk) then if global_en = '1' then ...`, and `falling_edge(clk)` for RF) across all clocked CPU state so reset always wakes a halted (`HLT`) processor immediately. M10K RAM array and `addr_reg` have **no reset** (RAM contents never cleared).
   - **Interrupt scope:** **No nested interrupts** are required.
 - **Memory & fetch timing (all-rising-edge bypass):**
@@ -178,7 +178,7 @@ No multi-kind RAM tag register is needed. Every `q` (`Read data`) appearing afte
 
 ## 5. Stage Responsibilities & Pipeline Registers
 
-**EX1 (2026-12-16):** The ALU shares one arithmetic chain (logic and pass operations add zero) and one reversible shifter with a separate 16-bit step. Its `shift_amount[4:0]` comes from `ID/EX1.Imm[4:0]` independently of `b`; all ISA shift amounts are immediate.
+**EX1 (2026-12-18):** The ALU shares one arithmetic chain (logic and pass operations add zero) and one reversible shifter with a separate 16-bit step. Its `shift_amount[4:0]` comes from `ID/EX1.Imm[4:0]` independently of `b`; all ISA shift amounts are immediate. Two parallel unsigned products implement the remaining 0–15 positions combinationally, including SHL carry. No extra pipeline stage.
 
 **Pipeline cleanup:** No separate `is_call` or `is_ret` fields. Preserve `is_ret_rti` and `is_rti`; recognize CALL by `br_c` and `MDATA_PC2`. Flush kills EX1/EX2 valid, prediction and controls; the 113-bit payload (PC, operands, result, INT_op, Rdst) advances on every enabled edge and is ignored when invalid.
 

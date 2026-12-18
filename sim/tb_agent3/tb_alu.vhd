@@ -52,8 +52,7 @@ begin
 
     stim : process
         constant pattern : unsigned(31 downto 0) := x"951D0CA7";
-        variable left_v, right_v : unsigned(31 downto 0);
-        variable carry_v : std_logic;
+        variable one_hot_v : unsigned(31 downto 0);
         procedure apply (constant aa, bb   : in std_logic_vector(31 downto 0);
                          constant op       : in std_logic_vector(3 downto 0);
                          constant er       : in std_logic_vector(31 downto 0);
@@ -74,6 +73,35 @@ begin
             check_sl(n_out, en, nm & " N");
             check_sl(c_out, ec, nm & " C");
         end procedure apply;
+
+        function zero_flag(value : unsigned) return std_logic is
+        begin
+            if value = 0 then
+                return '1';
+            end if;
+            return '0';
+        end function;
+
+        -- Repeated single-bit shifts give a reference independent of the
+        -- multiplier split, including bit 32 (SHL carry) and zero results.
+        procedure sweep_shifts(value : in unsigned(31 downto 0)) is
+            variable left_v, right_v : unsigned(31 downto 0) := value;
+            variable carry_v : std_logic := '0';
+            variable amount_v : std_logic_vector(31 downto 0);
+        begin
+            for i in 0 to 31 loop
+                amount_v := std_logic_vector(to_unsigned(i, 32));
+                apply(std_logic_vector(value), amount_v, ALU_SHL,
+                      std_logic_vector(left_v), zero_flag(left_v), left_v(31),
+                      carry_v, "SHL by" & integer'image(i));
+                apply(std_logic_vector(value), amount_v, ALU_SHR,
+                      std_logic_vector(right_v), zero_flag(right_v), right_v(31),
+                      '0', "SHR by" & integer'image(i));
+                carry_v := left_v(31);
+                left_v := left_v(30 downto 0) & '0';
+                right_v := '0' & right_v(31 downto 1);
+            end loop;
+        end procedure;
     begin
         -- ADD -----------------------------------------------------------------
         apply(x"00000001", x"FFFFFFFF", ALU_ADD, x"00000000", '1', '0', '1', "ADD 1+(-1)");
@@ -122,19 +150,11 @@ begin
         apply(x"80000000", x"0000001F", ALU_SHR, x"00000001", '0', '0', '0', "SHR by 31");
         apply(x"FFFFFFFF", x"00000004", ALU_SHR, x"0FFFFFFF", '0', '0', '0', "SHR by 4");
 
-        -- Check all shift distances against a repeated single-bit shift.
-        -- The pattern has both end bits set so neither expected word is zero.
-        left_v := pattern;
-        right_v := pattern;
-        carry_v := '0';
-        for i in 0 to 31 loop
-            apply(std_logic_vector(pattern), std_logic_vector(to_unsigned(i, 32)),
-                  ALU_SHL, std_logic_vector(left_v), '0', left_v(31), carry_v, "SHL sweep");
-            apply(std_logic_vector(pattern), std_logic_vector(to_unsigned(i, 32)),
-                  ALU_SHR, std_logic_vector(right_v), '0', right_v(31), '0', "SHR sweep");
-            carry_v := left_v(31);
-            left_v := left_v(30 downto 0) & '0';
-            right_v := '0' & right_v(31 downto 1);
+        sweep_shifts(pattern);
+        for bit_index in 0 to 31 loop
+            one_hot_v := (others => '0');
+            one_hot_v(bit_index) := '1';
+            sweep_shifts(one_hot_v);
         end loop;
 
         -- SETC ----------------------------------------------------------------

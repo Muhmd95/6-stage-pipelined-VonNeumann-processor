@@ -2,6 +2,11 @@
 
 **Single Source of Truth:** `docs/plans/Master_Processor_Architecture.md`. Any major architectural or shared-interface change must be recorded in the Master spec first and mirrored here and in root `AGENTS.md` so all four owners stay synchronized.
 
+## 2026-12-18 — Area experiments (user approved)
+
+- Test a DSP-based EX1 shifter and compact register file independently from `origin/master` `7a32c08`. Preserve Unit 06 shift and flag equations, Unit 03 asynchronous architectural reset (including debug), falling-edge writes, combinational dual reads, and all pipeline interfaces and cycles.
+- Retain both: static 642 → 542 ALMs and 742 → 515 registers, 131,072 M10K bits, zero latches, +5.179/+0.157 ns analyzed setup/hold slack at 50 MHz and `.sof` generated. Both prediction modes passed the RTL regression. Master §§1/5, AGENTS and Units 03/06 describe the committed-write bypass, asynchronously cleared validity and combinational shift products. See [measurements and limitations](../../docs/08_Implementation/optimization_report.md).
+
 ## 2026-12-16 — Optimization branch
 
 - Retain changes only after both prediction modes pass and default static ALMs improve (tie-break: fewer registers), with full M10K, zero latches, positive 50 MHz slack and `.sof`. Shared arithmetic/reversible shifter and direct `shift_amount` from ID/EX1.Imm[4:0] passed (690 then 687 ALMs). No ISA or cycle changes.

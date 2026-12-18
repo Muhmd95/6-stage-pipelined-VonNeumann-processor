@@ -62,6 +62,9 @@ begin
         variable wide, shifted : unsigned(32 downto 0);
         variable a_eff, b_eff : word_type;
         variable shift_in : unsigned(32 downto 0);
+        variable factor : unsigned(15 downto 0);
+        variable product_lo : unsigned(31 downto 0);
+        variable product_hi : unsigned(32 downto 0);
         variable cin : unsigned(0 downto 0);
     begin
         c_int := '0';
@@ -104,7 +107,13 @@ begin
         if shift_amount(4) = '1' then
             shift_in := shift_left(shift_in, 16);
         end if;
-        shifted := shift_left(shift_in, shamt);
+        -- A power-of-two multiplier shifts each half by 0..15 in parallel.
+        -- The partial products never overlap, so OR needs no carry chain.
+        -- Include bit 32 in the upper half to retain SHL carry at distance 16.
+        factor := shift_left(to_unsigned(1, 16), shamt);
+        product_lo := shift_in(15 downto 0) * factor;
+        product_hi := shift_in(32 downto 16) * factor;
+        shifted := ('0' & product_lo) or (product_hi(16 downto 0) & x"0000");
 
         r := std_logic_vector(wide(31 downto 0));
         case alu_op is

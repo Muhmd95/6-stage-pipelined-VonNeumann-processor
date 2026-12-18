@@ -21,7 +21,7 @@ architecture sim of tb_processor_branch_swap is
     signal clk : std_logic := '0';
     signal rst : std_logic := '1';
     signal out_port, pc_dbg, sp_dbg : word_type;
-    signal ccr_dbg : std_logic_vector(3 downto 0);
+    signal ccr_dbg : ccr_type;
     signal r0, r1, r2, r3, r4, r5, r6, r7 : word_type;
     signal started : std_logic := '0';
 begin
@@ -67,7 +67,7 @@ begin
         assert r6 = x"00000B16" report "Program 09 final R6 incorrect" severity failure;
         assert r7 = x"00000000" report "Program 09 final R7 incorrect" severity failure;
         assert sp_dbg = SP_INIT report "Program 09 final SP incorrect" severity failure;
-        assert ccr_dbg = "0000" report "Program 09 final CCR incorrect" severity failure;
+        assert ccr_dbg = "000" report "Program 09 final CCR incorrect" severity failure;
         assert out_port = x"00000B16" report "Program 09 final OUT incorrect" severity failure;
 
         for cycle in 1 to 8 loop

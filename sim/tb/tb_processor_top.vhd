@@ -12,7 +12,7 @@ architecture sim of tb_processor_top is
     signal hwint_in : std_logic := '0';
     signal in_port : word_type := (others => '0');
     signal out_port, pc_dbg, sp_dbg : word_type;
-    signal ccr_dbg : std_logic_vector(3 downto 0);
+    signal ccr_dbg : ccr_type;
     signal r0, r1, r2, r3, r4, r5, r6, r7 : word_type;
 begin
     clk <= not clk after 5 ns;

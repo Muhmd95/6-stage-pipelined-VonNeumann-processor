@@ -10,7 +10,7 @@ architecture sim of tb_processor_alu is
     signal clk : std_logic := '0';
     signal rst : std_logic := '1';
     signal out_port, pc_dbg, sp_dbg : word_type;
-    signal ccr_dbg : std_logic_vector(3 downto 0);
+    signal ccr_dbg : ccr_type;
     signal r0, r1, r2, r3, r4, r5, r6, r7 : word_type;
 begin
     clk <= not clk after 5 ns;
@@ -30,10 +30,10 @@ begin
             wait until rising_edge(clk);
             wait for 1 ns;
             case cycle is
-                when 11 => assert ccr_dbg = "0001" report "AND zero" severity failure;
-                when 12 => assert ccr_dbg = "0010" report "NOT negative" severity failure;
-                when 21 => assert ccr_dbg = "0100" report "SETC carry" severity failure;
-                when 23 => assert ccr_dbg = "0000" report "JC clear" severity failure;
+                when 11 => assert ccr_dbg = "001" report "AND zero" severity failure;
+                when 12 => assert ccr_dbg = "010" report "NOT negative" severity failure;
+                when 21 => assert ccr_dbg = "100" report "SETC carry" severity failure;
+                when 23 => assert ccr_dbg = "000" report "JC clear" severity failure;
                 when others => null;
             end case;
             assert r7 = x"00000000" report "JC wrong-path write" severity failure;
@@ -51,7 +51,7 @@ begin
                r2 = x"00000008" and r3 = x"00000005" and
                r4 = x"FFFFFFFF" and r5 = x"00000007" and
                r6 = x"4321ABCD" and r7 = x"00000000" and
-               ccr_dbg = "0000" and sp_dbg = x"00000FFF"
+               ccr_dbg = "000" and sp_dbg = x"00000FFF"
             report "ALU/flags/JC/IN final state incorrect" severity failure;
         report "PASS tb_processor_alu ALU and JC" severity note;
         wait;

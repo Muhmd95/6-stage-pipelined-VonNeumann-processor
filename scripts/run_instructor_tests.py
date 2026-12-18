@@ -17,16 +17,22 @@ BUILD = ROOT / "build" / "instructor"
 SOURCE = ROOT / "sim" / "programs" / "asm" / "instructor"
 MACROS = ROOT / "sim" / "wave" / "instructor"
 CASES = ("OneOperand", "TwoOperand", "Memory", "Branch", "BranchPrediction")
-DEFAULT_TOOL_DIR = Path(r"C:\intelFPGA_lite\20.1\modelsim_ase\win32aloem")
+DEFAULT_TOOL_DIRS = (
+    Path(r"F:\Apps\intelFPGA\20.1\modelsim_ase\win32aloem"),
+    Path(r"C:\intelFPGA_lite\20.1\modelsim_ase\win32aloem"),
+    Path(r"C:\intelFPGA\20.1\modelsim_ase\win32aloem"),
+    Path(r"C:\intelFPGA_lite\16.1\modelsim_ase\win32aloem"),
+)
 
 
 def tool(name: str) -> str:
     candidate = shutil.which(name) or shutil.which(name + ".exe")
     if candidate:
         return candidate
-    fallback = DEFAULT_TOOL_DIR / (name + ".exe")
-    if fallback.is_file():
-        return str(fallback)
+    for tool_dir in DEFAULT_TOOL_DIRS:
+        fallback = tool_dir / (name + ".exe")
+        if fallback.is_file():
+            return str(fallback)
     raise RuntimeError(f"ModelSim tool {name} not found; add it to PATH")
 
 
@@ -79,7 +85,7 @@ def main() -> int:
             print(f"Opening {name} in ModelSim; working directory: {BUILD}")
             subprocess.Popen([vsim, "-gui", "-wlf", run_name + ".wlf", "-do", macro], cwd=BUILD)
         else:
-            run(run_name, [vsim, "-c", "-wlf", run_name + ".wlf", "-do", macro],
+            run(run_name, [vsim, "-c", "-wlf", run_name + ".wlf", "-do", f"do {macro}; quit -force"],
                 marker=f"PASS instructor {name} ")
     print(f"Images, macros and logs: {BUILD}")
     return 0

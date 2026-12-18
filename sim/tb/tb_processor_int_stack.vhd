@@ -18,7 +18,7 @@ architecture sim of tb_processor_int_stack is
     signal rst : std_logic := '1';
     signal hwint : std_logic := '0';
     signal out_port, pc_dbg, sp_dbg : word_type;
-    signal ccr_dbg : std_logic_vector(3 downto 0);
+    signal ccr_dbg : ccr_type;
     signal r0, r1, r2, r3, r4, r5, r6, r7 : word_type;
     signal started : std_logic := '0';
 begin
@@ -73,7 +73,7 @@ begin
                r2 = x"000000EE" and r3 = x"000000B1" and
                r4 = x"00000200" and r5 = x"000000EE" and
                r6 = x"0000005B" and r7 = x"00000000" and
-               sp_dbg = SP_INIT and ccr_dbg = "0000" and
+               sp_dbg = SP_INIT and ccr_dbg = "000" and
                out_port = x"0000005B"
             report "Program 10 final architectural state incorrect" severity failure;
 

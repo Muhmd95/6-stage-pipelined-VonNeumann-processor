@@ -10,7 +10,7 @@ architecture sim of tb_processor_control is
     signal clk : std_logic := '0';
     signal rst : std_logic := '1';
     signal out_port, pc_dbg, sp_dbg : word_type;
-    signal ccr_dbg : std_logic_vector(3 downto 0);
+    signal ccr_dbg : ccr_type;
     signal r0, r1, r2, r3, r4, r5, r6, r7 : word_type;
 begin
     clk <= not clk after 5 ns;
@@ -49,7 +49,7 @@ begin
         assert r1 = x"00000004" and r2 = x"00000004" and
                r3 = x"00000007" and r4 = x"00000009" and
                sp_dbg = x"00000FFF" and
-               ccr_dbg = "0000"
+               ccr_dbg = "000"
             report "return/interrupt flags or stack not restored" severity failure;
         report "PASS tb_processor_control CALL/RET/INT/RTI" severity note;
         wait;

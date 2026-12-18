@@ -16,7 +16,7 @@ entity processor_top is
         in_port            : in word_type;
         out_port           : out word_type;
         pc_dbg, sp_dbg     : out word_type;
-        ccr_dbg            : out std_logic_vector(3 downto 0);
+        ccr_dbg            : out ccr_type;
         r0_dbg, r1_dbg, r2_dbg, r3_dbg : out word_type;
         r4_dbg, r5_dbg, r6_dbg, r7_dbg : out word_type
     );
@@ -423,5 +423,5 @@ begin
                   wb_we => wb_we, global_en => global_en);
     pc_dbg <= (31 downto ADDR_W => '0') & pc_curr;
     sp_dbg <= sp_value;
-    ccr_dbg <= '0' & ccr_c & ccr_n & ccr_z;
+    ccr_dbg <= ccr_c & ccr_n & ccr_z;
 end architecture rtl;

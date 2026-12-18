@@ -3,7 +3,7 @@
 -- Owner   : Member 1 (Units 01 + 03). Contract: docs/units/03_Decode_Stage_ID.md
 -- Standard: VHDL-93 (Quartus Prime Lite 16.1 / 20.1.1 & ModelSim -93)
 --
--- ID/EX1 pipeline register (149 bits static, 150 bits when DYNAMIC_PREDICT=true)
+-- ID/EX1 pipeline register (147 bits static, 148 bits when DYNAMIC_PREDICT=true)
 -- with explicit named _in/_out ports consistent across all pipeline registers.
 --   - Asynchronous active-high rst immediately clears all fields (wakes HLT).
 --   - Never holds on stalls (stalls hold IF/ID and assert bubble_e1).
@@ -33,35 +33,31 @@ entity id_ex1_reg is
         reg_write_out     : out std_logic;
         mem_to_reg_out    : out std_logic;
 
-        -- MEM controls (6 bits)
+        -- MEM controls (5 bits)
         mem_read_in       : in  std_logic;
         mem_write_in      : in  std_logic;
         out_en_in         : in  std_logic;
         load_pc_mem_in    : in  std_logic;
-        is_ret_in         : in  std_logic;
         is_rti_in         : in  std_logic;
         mem_read_out      : out std_logic;
         mem_write_out     : out std_logic;
         out_en_out        : out std_logic;
         load_pc_mem_out   : out std_logic;
-        is_ret_out        : out std_logic;
         is_rti_out        : out std_logic;
 
-        -- EX2 controls (10 bits)
+        -- EX2 controls (9 bits)
         jump_sel_in       : in  jump_sel_type;
         br_c_in           : in  std_logic;
         mem_addr_sel_in   : in  maddr_sel_type;
         mem_data_sel_in   : in  mdata_sel_type;
         st_op_in          : in  std_logic;
         push_call_int_in  : in  std_logic;
-        is_call_in        : in  std_logic;
         jump_sel_out      : out jump_sel_type;
         br_c_out          : out std_logic;
         mem_addr_sel_out  : out maddr_sel_type;
         mem_data_sel_out  : out mdata_sel_type;
         st_op_out         : out std_logic;
         push_call_int_out : out std_logic;
-        is_call_out       : out std_logic;
 
         -- EX1 controls (10 bits)
         alu_op_in         : in  alu_op_type;
@@ -113,7 +109,6 @@ architecture rtl of id_ex1_reg is
     signal mem_write_q      : std_logic;
     signal out_en_q         : std_logic;
     signal load_pc_mem_q    : std_logic;
-    signal is_ret_q         : std_logic;
     signal is_rti_q         : std_logic;
     signal jump_sel_q       : jump_sel_type;
     signal br_c_q           : std_logic;
@@ -121,7 +116,6 @@ architecture rtl of id_ex1_reg is
     signal mem_data_sel_q   : mdata_sel_type;
     signal st_op_q          : std_logic;
     signal push_call_int_q  : std_logic;
-    signal is_call_q        : std_logic;
     signal alu_op_q         : alu_op_type;
     signal ccr_en_q         : ccr_en_type;
     signal in_en_q          : std_logic;
@@ -152,7 +146,6 @@ begin
             mem_write_q     <= '0';
             out_en_q        <= '0';
             load_pc_mem_q   <= '0';
-            is_ret_q        <= '0';
             is_rti_q        <= '0';
             jump_sel_q      <= (others => '0');
             br_c_q          <= '0';
@@ -160,7 +153,6 @@ begin
             mem_data_sel_q  <= (others => '0');
             st_op_q         <= '0';
             push_call_int_q <= '0';
-            is_call_q       <= '0';
             alu_op_q        <= (others => '0');
             ccr_en_q        <= (others => '0');
             in_en_q         <= '0';
@@ -196,7 +188,6 @@ begin
                     mem_write_q     <= '0';
                     out_en_q        <= '0';
                     load_pc_mem_q   <= '0';
-                    is_ret_q        <= '0';
                     is_rti_q        <= '0';
                     jump_sel_q      <= (others => '0');
                     br_c_q          <= '0';
@@ -204,7 +195,6 @@ begin
                     mem_data_sel_q  <= (others => '0');
                     st_op_q         <= '0';
                     push_call_int_q <= '0';
-                    is_call_q       <= '0';
                     alu_op_q        <= (others => '0');
                     ccr_en_q        <= (others => '0');
                     in_en_q         <= '0';
@@ -221,7 +211,6 @@ begin
                     mem_write_q     <= mem_write_in;
                     out_en_q        <= out_en_in;
                     load_pc_mem_q   <= load_pc_mem_in;
-                    is_ret_q        <= is_ret_in;
                     is_rti_q        <= is_rti_in;
                     jump_sel_q      <= jump_sel_in;
                     br_c_q          <= br_c_in;
@@ -229,7 +218,6 @@ begin
                     mem_data_sel_q  <= mem_data_sel_in;
                     st_op_q         <= st_op_in;
                     push_call_int_q <= push_call_int_in;
-                    is_call_q       <= is_call_in;
                     alu_op_q        <= alu_op_in;
                     ccr_en_q        <= ccr_en_in;
                     in_en_q         <= in_en_in;
@@ -272,7 +260,6 @@ begin
     mem_write_out     <= mem_write_q;
     out_en_out        <= out_en_q;
     load_pc_mem_out   <= load_pc_mem_q;
-    is_ret_out        <= is_ret_q;
     is_rti_out        <= is_rti_q;
     jump_sel_out      <= jump_sel_q;
     br_c_out          <= br_c_q;
@@ -280,7 +267,6 @@ begin
     mem_data_sel_out  <= mem_data_sel_q;
     st_op_out         <= st_op_q;
     push_call_int_out <= push_call_int_q;
-    is_call_out       <= is_call_q;
     alu_op_out        <= alu_op_q;
     ccr_en_out        <= ccr_en_q;
     in_en_out         <= in_en_q;

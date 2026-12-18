@@ -36,13 +36,11 @@
 | `mem_data_sel` | out | `std_logic_vector(1 downto 0)` | To `id_ex1_reg` |
 | `st_op` | out | `std_logic` | To `id_ex1_reg` |
 | `push_call_int` | out | `std_logic` | To `id_ex1_reg` (`'1'`=push/dec, `'0'`=pop/inc) |
-| `is_call` | out | `std_logic` | To `id_ex1_reg` |
 | **MEM controls** | | | |
 | `mem_read` | out | `std_logic` | To `id_ex1_reg` |
 | `mem_write` | out | `std_logic` | To `id_ex1_reg` |
 | `out_en` | out | `std_logic` | To `id_ex1_reg` |
 | `load_pc_mem` | out | `std_logic` | To `id_ex1_reg` |
-| `is_ret` | out | `std_logic` | To `id_ex1_reg` |
 | `is_rti` | out | `std_logic` | To `id_ex1_reg` |
 | **WB & Misc** | | | |
 | `reg_write` | out | `std_logic` | To `id_ex1_reg` |
@@ -78,9 +76,9 @@
      - **`OP_POP`:** `mem_read <= '1'`, `mem_addr_sel <= MADDR_SP`, `st_op <= '1'`, `push_call_int <= '0'`, `reg_write <= '1'`, `mem_to_reg <= '1'`.
      - **`OP_PUSH`:** `mem_write <= '1'`, `mem_addr_sel <= MADDR_SP`, `mem_data_sel <= MDATA_R2`, `st_op <= '1'`, `push_call_int <= '1'`.
      - **`OP_JZ`/`OP_JN`/`OP_JC`/`OP_JMP`:** `w_2word <= '1'`, `alu_op <= ALU_PASS_B ("0101")`, `alu_src_b <= '1'`, `br_c <= '1'`, `jump_sel <= "00"/"01"/"10"/"11"`.
-     - **`OP_CALL`:** `w_2word <= '1'`, `alu_op <= ALU_PASS_B ("0101")`, `alu_src_b <= '1'`, `br_c <= '1'`, `jump_sel <= "11"`, `is_call <= '1'`, `mem_write <= '1'`, `mem_addr_sel <= MADDR_SP`, `mem_data_sel <= MDATA_PC2`, `st_op <= '1'`, `push_call_int <= '1'`.
-     - **`OP_RET`:** `mem_read <= '1'`, `mem_addr_sel <= MADDR_SP`, `st_op <= '1'`, `push_call_int <= '0'`, `load_pc_mem <= '1'`, `is_ret <= '1'`.
-     - **`OP_RTI`:** same as `OP_RET` except `is_rti <= '1'`, `is_ret <= '0'`.
+     - **`OP_CALL`:** `w_2word <= '1'`, `alu_op <= ALU_PASS_B ("0101")`, `alu_src_b <= '1'`, `br_c <= '1'`, `jump_sel <= "11"`, `mem_write <= '1'`, `mem_addr_sel <= MADDR_SP`, `mem_data_sel <= MDATA_PC2`, `st_op <= '1'`, `push_call_int <= '1'`. EX2 identifies CALL by `br_c` and `MDATA_PC2`.
+     - **`OP_RET`:** `mem_read <= '1'`, `mem_addr_sel <= MADDR_SP`, `st_op <= '1'`, `push_call_int <= '0'`, `load_pc_mem <= '1'`.
+     - **`OP_RTI`:** same as `OP_RET` except `is_rti <= '1'`.
      - **`OP_ALU_R` (`110000`):**
        - `FN_ADD`: `alu_op=0000`, `ccr_en=11`, `reg_write=1`
        - `FN_SUB`: `alu_op=0001`, `ccr_en=11`, `reg_write=1`
@@ -130,7 +128,7 @@
 
 ---
 
-## 3. `rtl/decode/id_ex1_reg.vhd` — ID/EX1 Pipeline Register (149 bits static / 150 dynamic)
+## 3. `rtl/decode/id_ex1_reg.vhd` — ID/EX1 Pipeline Register (147 bits static / 148 dynamic)
 
 ### Generic & Control Ports
 
@@ -141,13 +139,13 @@
 | `flush_e1` | in | 1 | From `hdu` (EX2 mispredict/redirect kill) |
 | `bubble_e1` | in | 1 | From `hdu` (stall/drain bubble injection) |
 
-### Exact Field Map (Total = 149 FFs static / 150 FFs dynamic)
+### Exact Field Map (147 bits static / 148 dynamic)
 
 | Group | Fields | Bits | Input Source |
 |---|---|---:|---|
 | **WB** | `reg_write`, `mem_to_reg` | 2 | `control_unit` |
-| **MEM** | `mem_read`, `mem_write`, `out_en`, `load_pc_mem`, `is_ret`, `is_rti` | 6 | `control_unit` |
-| **EX2** | `jump_sel[1:0]`, `br_c`, `mem_addr_sel[1:0]`, `mem_data_sel[1:0]`, `st_op`, `push_call_int`, `is_call` | 10 | `control_unit` |
+| **MEM** | `mem_read`, `mem_write`, `out_en`, `load_pc_mem`, `is_rti` | 5 | `control_unit` |
+| **EX2** | `jump_sel[1:0]`, `br_c`, `mem_addr_sel[1:0]`, `mem_data_sel[1:0]`, `st_op`, `push_call_int` | 9 | `control_unit` |
 | **EX1** | `alu_op[3:0]`, `ccr_en[1:0]`, `in_en`, `alu_src_b`, `swap_phase`, `is_swap` | 10 | `control_unit` + `hdu.swap_phase` |
 | **HLT** | `is_hlt` | 1 | `control_unit` |
 | **PC** | `pc[11:0]` | 12 | `pc_reg.pc_out` when `int_inject_hw_uop1 = '1'`, else `if_id_reg.pc_out` |
@@ -159,7 +157,7 @@
 
 ### Update Priority (`rising_edge(clk)`, gated by `global_en = '1'`)
 
-1. **`rst = '1'` or `flush_e1 = '1'` or `bubble_e1 = '1'`:** clear `v <= '0'` and all side-effect control bits (`reg_write`, `mem_read`, `mem_write`, `out_en`, `load_pc_mem`, `is_ret`, `is_rti`, `br_c`, `st_op`, `ccr_en`, `is_swap`, `is_hlt`) to `'0'`.
+1. **`rst = '1'` or `flush_e1 = '1'` or `bubble_e1 = '1'`:** clear `v <= '0'` and all side-effect control bits (`reg_write`, `mem_read`, `mem_write`, `out_en`, `load_pc_mem`, `is_rti`, `br_c`, `st_op`, `ccr_en`, `is_swap`, `is_hlt`) to `'0'`.
 2. **Otherwise:** latch all inputs unconditionally (`ID/EX1` never holds; stalls hold `IF/ID` and bubble `ID/EX1`).
 
 ---

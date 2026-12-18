@@ -16,9 +16,9 @@ architecture sim of tb_ex2_units is
     signal taken_s, update_s, miss_s, clear_z_s, clear_n_s, clear_c_s : std_logic;
     signal taken_d, update_d, miss_d, clear_z_d, clear_n_d, clear_c_d : std_logic;
     signal rw_in, mr_in, read_in, out_in, load_pc_in : std_logic := '0';
-    signal ret_in, rti_in, hlt_in, valid_in : std_logic := '0';
+    signal rti_in, hlt_in, valid_in : std_logic := '0';
     signal rw_out, mr_out, read_out, out_out, load_pc_out : std_logic;
-    signal ret_out, rti_out, hlt_out, valid_out : std_logic;
+    signal rti_out, hlt_out, valid_out : std_logic;
     signal result_in : std_logic_vector(31 downto 0) := (others => '0');
     signal result_out : std_logic_vector(31 downto 0);
     signal dest_in : std_logic_vector(2 downto 0) := (others => '0');
@@ -61,12 +61,12 @@ begin
             clk => clk, rst => rst, global_en => global_en,
             reg_write_in => rw_in, mem_to_reg_in => mr_in,
             mem_read_in => read_in, out_en_in => out_in,
-            load_pc_mem_in => load_pc_in, is_ret_in => ret_in,
+            load_pc_mem_in => load_pc_in,
             is_rti_in => rti_in, is_hlt_in => hlt_in,
             alu_out_in => result_in, rdst_in => dest_in, v_in => valid_in,
             reg_write_out => rw_out, mem_to_reg_out => mr_out,
             mem_read_out => read_out, out_en_out => out_out,
-            load_pc_mem_out => load_pc_out, is_ret_out => ret_out,
+            load_pc_mem_out => load_pc_out,
             is_rti_out => rti_out, is_hlt_out => hlt_out,
             alu_out_out => result_out, rdst_out => dest_out,
             v_out => valid_out);
@@ -159,7 +159,10 @@ begin
             report "invalid instruction changed stack or valid bit" severity failure;
         clk <= '0'; wait for 1 ns;
         ex2_v <= '1'; push_call_int <= '1';
+        wait for 1 ns; -- Set up the direction and combinational SP input before the edge.
+        assert sp_addr = x"FFF" report "wrong stack address before push" severity failure;
         clk <= '1'; wait for 1 ns;
+        assert sp = x"00000FFE" report "push did not commit before pop" severity failure;
         clk <= '0'; push_call_int <= '0'; wait for 1 ns;
         assert sp_addr = x"FFF" report "pop did not read saved word" severity failure;
         clk <= '1'; wait for 1 ns;

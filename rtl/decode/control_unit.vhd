@@ -42,14 +42,12 @@ entity control_unit is
         mem_data_sel    : out mdata_sel_type;
         st_op           : out std_logic;
         push_call_int   : out std_logic;
-        is_call         : out std_logic;
 
         -- MEM controls
         mem_read        : out std_logic;
         mem_write       : out std_logic;
         out_en          : out std_logic;
         load_pc_mem     : out std_logic;
-        is_ret          : out std_logic;
         is_rti          : out std_logic;
 
         -- WB & Misc
@@ -148,13 +146,11 @@ begin
         mem_data_sel  <= MDATA_R2;
         st_op         <= '0';
         push_call_int <= '0';
-        is_call       <= '0';
 
         mem_read      <= '0';
         mem_write     <= '0';
         out_en        <= '0';
         load_pc_mem   <= '0';
-        is_ret        <= '0';
         is_rti        <= '0';
 
         reg_write     <= '0';
@@ -268,7 +264,6 @@ begin
                     alu_src_b     <= '1';
                     br_c          <= '1';
                     jump_sel      <= JMP_UNCOND;
-                    is_call       <= '1';
                     mem_write     <= '1';
                     mem_addr_sel  <= MADDR_SP;
                     mem_data_sel  <= MDATA_PC2;
@@ -281,7 +276,6 @@ begin
                     st_op         <= '1';
                     push_call_int <= '0';
                     load_pc_mem   <= '1';
-                    is_ret        <= '1';
 
                 when OP_RTI =>
                     mem_read      <= '1';

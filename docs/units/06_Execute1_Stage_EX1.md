@@ -18,6 +18,7 @@
 |---|---|---|---|
 | `a` | in | `std_logic_vector(31 downto 0)` | `r1_fwd` (after EX1 Operand-A forwarding mux) |
 | `b` | in | `std_logic_vector(31 downto 0)` | `alu_in_b` (`id_ex1.imm` when `alu_src_b='1'` else `r2_fwd`) |
+| `shift_amount` | in | `std_logic_vector(4 downto 0)` | `id_ex1_reg.imm_out(4 downto 0)` directly, independent of `b` |
 | `alu_op` | in | `std_logic_vector(3 downto 0)` | `id_ex1_reg.alu_op_out` |
 | `result` | out | `std_logic_vector(31 downto 0)` | To EX1 `IN_Port` mux |
 | `z_out` | out | `std_logic` | To `ccr` (`'1'` when `result = x"00000000"`) |
@@ -36,7 +37,7 @@ Use a 33-bit unsigned intermediate (`sum_33`, `diff_33`, `inc_33`) so carry/borr
 | `"0011"` | `ALU_NOT` | `not a` | `'0'` *(ignored: `ccr_en="10"`)* |
 | `"0100"` | `ALU_INC` | `('0' & unsigned(a)) + 1` → bits `31:0` | bit `32` |
 | **`"0101"`** | **`ALU_PASS_B`** | **`b`** | `'0'` *(ignored: `ccr_en="00"`)* |
-| `"0110"` | `ALU_SHL` | `std_logic_vector(shift_left(unsigned(a), shamt))` (`shamt = to_integer(unsigned(b(4 downto 0)))`) | `wide(32)` where `wide := shift_left(unsigned('0' & a), shamt)` — equals `a(32-shamt)`, and is `'0'` when `shamt = 0` with **no out-of-range index** |
+| `"0110"` | `ALU_SHL` | `std_logic_vector(shift_left(unsigned(a), shamt))` (`shamt = to_integer(unsigned(shift_amount))`) | `shifted(32)` — equals `a(32-shamt)` for nonzero amounts and `'0'` for zero |
 | `"0111"` | `ALU_SHR` | `std_logic_vector(shift_right(unsigned(a), shamt))` (logical zero-fill) | `'0'` *(ignored: `ccr_en="10"`)* |
 | **`"1001"`** | **`ALU_SETC`** | `(others => '0')` | **`'1'`** *(loaded by `ccr_en="01"`)* |
 | **`"1101"`** | **`ALU_PASS_A`** | **`a`** | `'0'` *(ignored: `ccr_en="00"`)* |
@@ -45,7 +46,8 @@ Use a 33-bit unsigned intermediate (`sum_33`, `diff_33`, `inc_33`) so carry/borr
 - **`z_out <= '1' when result = x"00000000" else '0';`** — inside a `process` this must be written as `if result = x"00000000" then z_out <= '1'; else z_out <= '0'; end if;` because a conditional *signal assignment* is not a sequential statement before VHDL-2008 (Quartus 16.1 / `vcom -93` rejects it).
 - **`n_out <= result(31);`**
 - *VHDL-93 rule:* a comparison such as `(a and (x = y))` mixes `std_logic` with `boolean` and does not compile. Use the local `b2s()` helper (see Unit 04) wherever a comparison feeds a `std_logic` expression.
-- *Resource note:* `ALU_ADD`, `ALU_SUB`, and `ALU_INC` can share one 33-bit add/sub core in Quartus to save ~16 ALMs. **Not measured.**
+- The equations above specify outcomes. The shared 33-bit adder uses `a + (not b) + 1` for SUB/CMP, so **invert** its carry-out to obtain borrow. INC ignores `b`. Logic and pass-through operations sum their result with zero.
+- SHL and SHR share a 33-bit left shifter (32 data bits plus carry). Reverse input and output for SHR. Bit 4 selects a 16-bit step before bits 3:0 select the remaining 0–15 positions. Only SHL writes the shifted-out carry.
 - *Flag meaning after `CMP a,b` with `C = borrow`:* `Z = '1'` iff `a = b`, `N = result(31)` (sign bit of `a - b`; equals signed `a < b` only when no signed overflow occurs), `C = '1'` iff `unsigned(a) < unsigned(b)` (`JC` therefore means unsigned-less-than). Agent 4's branch tests must match this. `CMP` has no opcode of its own in EX1: Unit 03 decodes `FN_CMP` as `alu_op=0001` (`ALU_SUB`), `ccr_en="11"`, `reg_write=0`, so `CMP` inherits exactly the `SUB` borrow and writes no register.
 
 ---
@@ -111,21 +113,21 @@ the `global_en` branch (a frozen machine needs no flush). Pinned by `tb_ccr` sce
 
 ---
 
-## 3. `rtl/execute1/ex1_ex2_reg.vhd` — EX1/EX2 Pipeline Register (133 bits static / 134 dynamic)
+## 3. `rtl/execute1/ex1_ex2_reg.vhd` — EX1/EX2 Pipeline Register (131 bits static / 132 dynamic)
 
 ### Generic & Control Ports
 
 - Generic: `DYNAMIC_PREDICT : boolean := DYNAMIC_PREDICT_DEFAULT`.
 - Each field below has a named `_in` and `_out` port (for example `r1_fwd_in` → `r1_fwd_out`, `alu_out_in` → `alu_out_out`). The widths are logical storage totals, not a packed interface or a fitted register count.
-- Asynchronous active-high `rst` clears every field even while halted. At `rising_edge(clk)`, `global_en='0'` holds state; otherwise `flush_e2='1'` clears every field, including valid and side effects, and an ordinary edge captures all inputs. There is no local stall.
+- Asynchronous active-high `rst` clears every field even while halted. `global_en='0'` holds state. Each enabled rising edge captures the 113-bit payload (PC, both operands, result, interrupt index and destination). `flush_e2='1'` clears valid, prediction and all controls, so the payload cannot cause side effects. There is no local stall.
 
-### Exact Field Map (Total = 133 FFs static / 134 FFs dynamic)
+### Exact Field Map (131 bits static / 132 dynamic)
 
 | Group | Fields | Bits | Input Source |
 |---|---|---:|---|
 | **WB** | `reg_write`, `mem_to_reg` | 2 | `id_ex1_reg` |
-| **MEM** | `mem_read`, `mem_write`, `out_en`, `load_pc_mem`, `is_ret`, `is_rti` | 6 | `id_ex1_reg` |
-| **EX2** | `jump_sel[1:0]`, `br_c`, `mem_addr_sel[1:0]`, `mem_data_sel[1:0]`, `st_op`, `push_call_int`, `is_call` | 10 | `id_ex1_reg` |
+| **MEM** | `mem_read`, `mem_write`, `out_en`, `load_pc_mem`, `is_rti` | 5 | `id_ex1_reg` |
+| **EX2** | `jump_sel[1:0]`, `br_c`, `mem_addr_sel[1:0]`, `mem_data_sel[1:0]`, `st_op`, `push_call_int` | 9 | `id_ex1_reg` |
 | **HLT** | `is_hlt` | 1 | `id_ex1_reg` |
 | **PC** | `pc[11:0]` | 12 | `id_ex1_reg.pc_out` |
 | **Data** | **`r1_fwd[31:0]`**, **`r2_fwd[31:0]`**, `alu_out[31:0]` | 96 | EX1 forwarding mux outputs (**NOT raw R1/R2!**) + EX1 `IN_Port` mux output |
@@ -187,7 +189,9 @@ the contract, not a suggestion. Note there is deliberately **no R0 gate** in thi
 
 ### Observed results
 
-Recorded 2026-12-12 with GHDL 6.1.0, `--std=93`, transcript in
+On 2026-12-16, ModelSim 2020.1 `vcom -93` passed 364 ALU checks (including both directions at all 32 distances with mismatched `b`) and 144 EX1/EX2 checks per mode, including a 131-bit walk. See the [integrated fit](../08_Implementation/optimization_report.md).
+
+Historical results before the shared adder and register cleanup, recorded 2026-12-12 with GHDL 6.1.0, `--std=93`, transcript in
 `sim/tb_agent3/logs/agent3_ghdl_2026-12-12.log`:
 
 | Suite | Result |
@@ -210,5 +214,4 @@ Four more, added with the reset-ordering fix (each re-injected in a scratch copy
 * same in `hazard_detection_unit.vhd` - `MISMATCH reset while halted clears swap phase expected '0' got '1'`
 * `ALU_SUB` carry flipped to `not wide(32)` - `MISMATCH SUB a>b C expected '0' got '1'` (proves `C = borrow`, not `C = not borrow`)
 
-**These are simulation results only.** No Quartus synthesis, no M10K inference and no
-timing closure has been run for any file in this unit; all area figures remain estimates.
+These historical mutation checks used direct subtraction, where bit 32 already indicated borrow.

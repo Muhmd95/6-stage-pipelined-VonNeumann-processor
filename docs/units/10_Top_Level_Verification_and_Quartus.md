@@ -48,19 +48,19 @@
 | **ID** | `hazard_detection_unit` | `boot_st` (`BOOT_RUN="00"`), `fetch_granted`, ID fields, `pipe_valids`, load/swap/load_pc/hlt status, `ex2_mispredict`, `load_pc_mem_valid`, `hwint_in` → all stalls/flushes/FSM controls (`hw_state_dbg => open` if unused) |
 | **ID** | `forwarding_unit` | `id_ex1_rsrc1/2`, `swap_fwd_inhibit`, `EX1/EX2`, `EX2/MEM`, `MEM/WB` valid/WE/MR/rdst → `fwd_a`, `fwd_b` |
 | **EX1** | *EX1 glue muxes* | `r1_fwd`, `r2_fwd` (4:1 fwd muxes), `alu_in_b` (`ALUSrcB`), `ex1_result` (`IN_Port` mux), `rdst_eff` (`swap_phase & is_swap` mux) |
-| **EX1** | `alu` | `r1_fwd`, `alu_in_b`, `id_ex1_alu_op` → `alu_result`, `alu_z`, `alu_n`, `alu_c` |
+| **EX1** | `alu` | `r1_fwd`, `alu_in_b`, `shift_amount = id_ex1_imm(4 downto 0)`, `id_ex1_alu_op` → `alu_result`, `alu_z`, `alu_n`, `alu_c` |
 | **EX1** | `ccr` | `ex1_valid = id_ex1_v & ~flush_e1`, `ccr_en`, `alu_z/n/c`, `ex2_clr_z/n/c`, `rti_valid`, `ram_q(31:29)` → `ccr_z`, `ccr_n`, `ccr_c` |
 | **EX1** | `ex1_ex2_reg` | Explicit named `_in`/`_out` ports (`DYNAMIC_PREDICT` generic; consistent with all five pipeline registers): controls, `id_ex1_pc`, **`r1_fwd`**, **`r2_fwd`**, `ex1_result`, `int_op`, **`rdst_eff`**, `v`, optional `pred_taken` |
 | **EX2** | `target_adder` | `ex1_ex2_r1_fwd`, `ex1_ex2_alu_out`, `ex1_ex2_br_c` → `e2_add_full`, `e2_add_addr` |
 | **EX2** | `branch_unit` | `ex1_ex2_v`, `br_c`, `jump_sel`, `ccr_z/n/c`, `pred_taken`, `pc`, `int_op`, `e2_add_addr` → `branch_taken`, `update_en`, `mispredict`, `ex2_target`, `pc_add`, `ex2_clr_z/n/c` |
 | **EX2** | `stack_pointer` | `ex1_ex2_v`, `st_op`, `push_call_int` → `sp_out`, `sp_mem_addr` |
 | **EX2** | *EX2 glue muxes* | `int_vec_addr`, `ex2_m_address` (`MemAddress_sel`), `ex2_m_data` (`MemData_sel` with `{Z,N,C, 17'b0, pc_add}`) |
-| **EX2** | `ex2_mem_reg` | WB (2), MEM response (5: `mem_read`, `out_en`, `load_pc_mem`, `is_ret`, `is_rti`), `is_hlt`, `alu_out`, `rdst`, `v` (44 FFs) |
+| **EX2** | `ex2_mem_reg` | WB (2), MEM response (4: `mem_read`, `out_en`, `load_pc_mem`, `is_rti`), `is_hlt`, `alu_out`, `rdst`, `v` (43 bits) |
 | **MEM** | `memory_stage` *(wraps `m10k_wrapper`)* | `boot_st`, `next_pc`, EX2 request signals, `ex2_mem` response signals → `data_req`, `ram_q`, `load_pc_mem_valid`, `rti_valid`, `out_port` |
 | **MEM** | `mem_wb_reg` | WB (2), `is_hlt`, `ram_q`, `ex2_mem_alu_out`, `ex2_mem_rdst`, `ex2_mem_v` (71 FFs) |
 | **WB** | `writeback_mux` | `mem_wb_v`, `reg_write`, `mem_to_reg`, `is_hlt`, `read_data`, `alu_out` → `wb_data`, `wb_we`, `global_en` |
 
-**Estimated static pipeline register FFs (unmeasured until Quartus fit):** `45 (IF/ID) + 149 (ID/EX1) + 133 (EX1/EX2) + 44 (EX2/MEM) + 71 (MEM/WB) = 442 FFs` (+ RF/PC/SP/CCR/OUT/HDU; report actual fitted totals from Quartus Flow Summary). **Architecture rule:** do **not** add RTL stage wrappers beyond `memory_stage.vhd` and `processor_top.vhd`.
+**Logical pipeline widths:** `45 (IF/ID) + 147 (ID/EX1) + 131 (EX1/EX2) + 43 (EX2/MEM) + 71 (MEM/WB) = 437 bits` static; 439 dynamic. Fitted totals include other state, pruning and duplication. **Architecture rule:** do **not** add RTL stage wrappers beyond `memory_stage.vhd` and `processor_top.vhd`.
 
 ---
 
@@ -112,6 +112,10 @@ Show **ONLY** the main signals cleanly in `processor_top.do`:
   - Zero inferred latch warnings in Synthesis report.
   - Screenshot saved for static build (and dynamic build if different).
 - [ ] Phase 2 Report includes: (1) design changes since Phase 1 with justifications (`rising-edge` M10K + `next_pc`/`EX2` bypass, 4-bit `Alu_Op`, 1-FF `SWAP` + `swap_fwd_inhibit`, `R0` GP, `HLT` in WB, `CALL` `PC+2`, 32-bit Word 2), and (2) pipeline hazards & measured penalties.
+
+### Optimization checkpoint (2026-12-16; `optimization` from `1cb672b`)
+
+The [optimization report](../08_Implementation/optimization_report.md) records the default static fit (642 ALMs, 742 registers), dynamic fit (658 ALMs, 742 registers), timing, regression and rejected experiments. The earlier integration checkpoint below is the comparison baseline.
 
 ### Member 4 integration checkpoint (2026-12-16; local `member4/ex2-integration`)
 

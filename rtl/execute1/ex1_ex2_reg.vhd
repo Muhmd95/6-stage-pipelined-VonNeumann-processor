@@ -3,10 +3,10 @@
 -- Contract: docs/units/06_Execute1_Stage_EX1.md
 -- Standard: VHDL-93
 --
--- EX1/EX2 pipeline register (133 bits static, 134 bits when DYNAMIC_PREDICT=true)
+-- EX1/EX2 pipeline register (131 bits static, 132 bits when DYNAMIC_PREDICT=true)
 -- with explicit named ports matching all other pipeline registers.
 -- Asynchronous active-high rst immediately clears all fields (even while halted).
--- Never stalls; cleared on rst or flush_e2.
+-- Never stalls; flush_e2 clears valid, prediction and side-effect controls.
 --=============================================================================
 
 library ieee;
@@ -30,35 +30,31 @@ entity ex1_ex2_reg is
         reg_write_out     : out std_logic;
         mem_to_reg_out    : out std_logic;
 
-        -- MEM controls (6 bits)
+        -- MEM controls (5 bits)
         mem_read_in       : in  std_logic;
         mem_write_in      : in  std_logic;
         out_en_in         : in  std_logic;
         load_pc_mem_in    : in  std_logic;
-        is_ret_in         : in  std_logic;
         is_rti_in         : in  std_logic;
         mem_read_out      : out std_logic;
         mem_write_out     : out std_logic;
         out_en_out        : out std_logic;
         load_pc_mem_out   : out std_logic;
-        is_ret_out        : out std_logic;
         is_rti_out        : out std_logic;
 
-        -- EX2 controls (10 bits)
+        -- EX2 controls (9 bits)
         jump_sel_in       : in  jump_sel_type;
         br_c_in           : in  std_logic;
         mem_addr_sel_in   : in  maddr_sel_type;
         mem_data_sel_in   : in  mdata_sel_type;
         st_op_in          : in  std_logic;
         push_call_int_in  : in  std_logic;
-        is_call_in        : in  std_logic;
         jump_sel_out      : out jump_sel_type;
         br_c_out          : out std_logic;
         mem_addr_sel_out  : out maddr_sel_type;
         mem_data_sel_out  : out mdata_sel_type;
         st_op_out         : out std_logic;
         push_call_int_out : out std_logic;
-        is_call_out       : out std_logic;
 
         -- HLT, PC, forwarded operands, ALU/IN result, INT_op, Rdst, Valid
         is_hlt_in         : in  std_logic;
@@ -92,7 +88,6 @@ architecture rtl of ex1_ex2_reg is
     signal mem_write_q      : std_logic;
     signal out_en_q         : std_logic;
     signal load_pc_mem_q    : std_logic;
-    signal is_ret_q         : std_logic;
     signal is_rti_q         : std_logic;
     signal jump_sel_q       : jump_sel_type;
     signal br_c_q           : std_logic;
@@ -100,7 +95,6 @@ architecture rtl of ex1_ex2_reg is
     signal mem_data_sel_q   : mdata_sel_type;
     signal st_op_q          : std_logic;
     signal push_call_int_q  : std_logic;
-    signal is_call_q        : std_logic;
     signal is_hlt_q         : std_logic;
     signal pc_q             : addr_type;
     signal r1_fwd_q         : word_type;
@@ -123,7 +117,6 @@ begin
             mem_write_q     <= '0';
             out_en_q        <= '0';
             load_pc_mem_q   <= '0';
-            is_ret_q        <= '0';
             is_rti_q        <= '0';
             jump_sel_q      <= (others => '0');
             br_c_q          <= '0';
@@ -131,7 +124,6 @@ begin
             mem_data_sel_q  <= (others => '0');
             st_op_q         <= '0';
             push_call_int_q <= '0';
-            is_call_q       <= '0';
             is_hlt_q        <= '0';
             pc_q            <= (others => '0');
             r1_fwd_q        <= (others => '0');
@@ -142,6 +134,13 @@ begin
             v_q             <= '0';
         elsif rising_edge(clk) then
             if global_en = '1' then
+                -- Payload is ignored when v_out is clear.
+                pc_q            <= pc_in;
+                r1_fwd_q        <= r1_fwd_in;
+                r2_fwd_q        <= r2_fwd_in;
+                alu_out_q       <= alu_out_in;
+                int_op_q        <= int_op_in;
+                rdst_q          <= rdst_in;
                 if flush_e2 = '1' then
                     reg_write_q     <= '0';
                     mem_to_reg_q    <= '0';
@@ -149,7 +148,6 @@ begin
                     mem_write_q     <= '0';
                     out_en_q        <= '0';
                     load_pc_mem_q   <= '0';
-                    is_ret_q        <= '0';
                     is_rti_q        <= '0';
                     jump_sel_q      <= (others => '0');
                     br_c_q          <= '0';
@@ -157,14 +155,7 @@ begin
                     mem_data_sel_q  <= (others => '0');
                     st_op_q         <= '0';
                     push_call_int_q <= '0';
-                    is_call_q       <= '0';
                     is_hlt_q        <= '0';
-                    pc_q            <= (others => '0');
-                    r1_fwd_q        <= (others => '0');
-                    r2_fwd_q        <= (others => '0');
-                    alu_out_q       <= (others => '0');
-                    int_op_q        <= (others => '0');
-                    rdst_q          <= (others => '0');
                     v_q             <= '0';
                 else
                     reg_write_q     <= reg_write_in;
@@ -173,7 +164,6 @@ begin
                     mem_write_q     <= mem_write_in;
                     out_en_q        <= out_en_in;
                     load_pc_mem_q   <= load_pc_mem_in;
-                    is_ret_q        <= is_ret_in;
                     is_rti_q        <= is_rti_in;
                     jump_sel_q      <= jump_sel_in;
                     br_c_q          <= br_c_in;
@@ -181,14 +171,7 @@ begin
                     mem_data_sel_q  <= mem_data_sel_in;
                     st_op_q         <= st_op_in;
                     push_call_int_q <= push_call_int_in;
-                    is_call_q       <= is_call_in;
                     is_hlt_q        <= is_hlt_in;
-                    pc_q            <= pc_in;
-                    r1_fwd_q        <= r1_fwd_in;
-                    r2_fwd_q        <= r2_fwd_in;
-                    alu_out_q       <= alu_out_in;
-                    int_op_q        <= int_op_in;
-                    rdst_q          <= rdst_in;
                     v_q             <= v_in;
                 end if;
             end if;
@@ -223,7 +206,6 @@ begin
     mem_write_out     <= mem_write_q;
     out_en_out        <= out_en_q;
     load_pc_mem_out   <= load_pc_mem_q;
-    is_ret_out        <= is_ret_q;
     is_rti_out        <= is_rti_q;
     jump_sel_out      <= jump_sel_q;
     br_c_out          <= br_c_q;
@@ -231,7 +213,6 @@ begin
     mem_data_sel_out  <= mem_data_sel_q;
     st_op_out         <= st_op_q;
     push_call_int_out <= push_call_int_q;
-    is_call_out       <= is_call_q;
     is_hlt_out        <= is_hlt_q;
     pc_out            <= pc_q;
     r1_fwd_out        <= r1_fwd_q;

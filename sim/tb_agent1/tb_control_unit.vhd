@@ -45,13 +45,11 @@ architecture sim of tb_control_unit is
     signal mem_data_sel    : mdata_sel_type;
     signal st_op           : std_logic;
     signal push_call_int   : std_logic;
-    signal is_call         : std_logic;
 
     signal mem_read        : std_logic;
     signal mem_write       : std_logic;
     signal out_en          : std_logic;
     signal load_pc_mem     : std_logic;
-    signal is_ret          : std_logic;
     signal is_rti          : std_logic;
 
     signal reg_write       : std_logic;
@@ -88,12 +86,10 @@ begin
             mem_data_sel    => mem_data_sel,
             st_op           => st_op,
             push_call_int   => push_call_int,
-            is_call         => is_call,
             mem_read        => mem_read,
             mem_write       => mem_write,
             out_en          => out_en,
             load_pc_mem     => load_pc_mem,
-            is_ret          => is_ret,
             is_rti          => is_rti,
             reg_write       => reg_write,
             mem_to_reg      => mem_to_reg,
@@ -123,12 +119,10 @@ begin
             e_mdata_sel     : in mdata_sel_type := MDATA_R2;
             e_st_op         : in std_logic      := '0';
             e_push_call_int : in std_logic      := '0';
-            e_is_call       : in std_logic      := '0';
             e_mem_read      : in std_logic      := '0';
             e_mem_write     : in std_logic      := '0';
             e_out_en        : in std_logic      := '0';
             e_load_pc_mem   : in std_logic      := '0';
-            e_is_ret        : in std_logic      := '0';
             e_is_rti        : in std_logic      := '0';
             e_reg_write     : in std_logic      := '0';
             e_mem_to_reg    : in std_logic      := '0';
@@ -153,12 +147,10 @@ begin
                mem_data_sel  /= e_mdata_sel     or
                st_op         /= e_st_op         or
                push_call_int /= e_push_call_int or
-               is_call       /= e_is_call       or
                mem_read      /= e_mem_read      or
                mem_write     /= e_mem_write     or
                out_en        /= e_out_en        or
                load_pc_mem   /= e_load_pc_mem   or
-               is_ret        /= e_is_ret        or
                is_rti        /= e_is_rti        or
                reg_write     /= e_reg_write     or
                mem_to_reg    /= e_mem_to_reg    or
@@ -276,7 +268,7 @@ begin
         -- 15. CALL
         drive('1', OP_CALL); wait for 1 ns;
         check_ctrl("CALL", e_alu_op => ALU_PASS_B, e_alu_src_b => '1',
-                   e_br_c => '1', e_jump_sel => JMP_UNCOND, e_is_call => '1',
+                   e_br_c => '1', e_jump_sel => JMP_UNCOND,
                    e_mem_write => '1', e_maddr_sel => MADDR_SP,
                    e_mdata_sel => MDATA_PC2, e_st_op => '1',
                    e_push_call_int => '1', e_w_2word => '1');
@@ -285,7 +277,7 @@ begin
         drive('1', OP_RET); wait for 1 ns;
         check_ctrl("RET", e_mem_read => '1', e_maddr_sel => MADDR_SP,
                    e_st_op => '1', e_push_call_int => '0',
-                   e_load_pc_mem => '1', e_is_ret => '1', e_is_ret_rti => '1');
+                   e_load_pc_mem => '1', e_is_ret_rti => '1');
 
         -- 17. RTI
         drive('1', OP_RTI); wait for 1 ns;

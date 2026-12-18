@@ -33,9 +33,9 @@ begin
                   int_op_override => INT_NONE, alu_op => alu_op, ccr_en => flags,
                   in_en => open, alu_src_b => src_b, is_swap => swap, jump_sel => open,
                   br_c => open, mem_addr_sel => open, mem_data_sel => open, st_op => open,
-                  push_call_int => open, is_call => open, mem_read => open,
+                  push_call_int => open, mem_read => open,
                   mem_write => store, out_en => open, load_pc_mem => open,
-                  is_ret => open, is_rti => open, reg_write => reg_write,
+                  is_rti => open, reg_write => reg_write,
                   mem_to_reg => load, is_hlt => open, int_op_out => open,
                   w_2word => open, is_sw_int => open, is_ret_rti => open,
                   reads_ra => open, reads_rb => open);
@@ -50,9 +50,9 @@ begin
         port map (clk => clk, rst => rst, global_en => '1', flush_e1 => kill, bubble_e1 => '0',
                   reg_write_in => reg_write, mem_to_reg_in => load, mem_read_in => load,
                   mem_write_in => store, out_en_in => '0', load_pc_mem_in => '0',
-                  is_ret_in => '0', is_rti_in => '0', jump_sel_in => JMP_Z, br_c_in => '0',
+                  is_rti_in => '0', jump_sel_in => JMP_Z, br_c_in => '0',
                   mem_addr_sel_in => MADDR_ALU, mem_data_sel_in => MDATA_R2,
-                  st_op_in => '0', push_call_int_in => '0', is_call_in => '0',
+                  st_op_in => '0', push_call_int_in => '0',
                   alu_op_in => alu_op, ccr_en_in => flags, in_en_in => '0',
                   alu_src_b_in => src_b, swap_phase_in => phase, is_swap_in => swap,
                   is_hlt_in => '0', pc_in => x"010", r1_in => rf_a, r2_in => rf_b,
@@ -81,6 +81,7 @@ begin
     alu_b <= imm when e1_src_b = '1' else b;
     alu_inst : entity work.alu
         port map (alu_op => e1_op, a => a, b => alu_b, result => result,
+                  shift_amount => imm(4 downto 0),
                   z_out => z, n_out => n, c_out => c);
     live <= e1_v and not kill;
     ccr_inst : entity work.ccr
@@ -94,9 +95,9 @@ begin
         port map (clk => clk, rst => rst, global_en => '1', flush_e2 => kill,
                   reg_write_in => e1_write, mem_to_reg_in => e1_load, mem_read_in => e1_load,
                   mem_write_in => e1_store, out_en_in => '0', load_pc_mem_in => '0',
-                  is_ret_in => '0', is_rti_in => '0', jump_sel_in => JMP_Z,
+                  is_rti_in => '0', jump_sel_in => JMP_Z,
                   br_c_in => '0', mem_addr_sel_in => MADDR_ALU, mem_data_sel_in => MDATA_R2,
-                  st_op_in => '0', push_call_int_in => '0', is_call_in => '0',
+                  st_op_in => '0', push_call_int_in => '0',
                   is_hlt_in => '0', pc_in => x"010", r1_fwd_in => a, r2_fwd_in => b,
                   alu_out_in => result, int_op_in => INT_NONE, rdst_in => dest, v_in => e1_v,
                   reg_write_out => e2_write, mem_to_reg_out => e2_load,

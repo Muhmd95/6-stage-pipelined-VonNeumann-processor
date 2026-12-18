@@ -4,6 +4,7 @@ incremental_db/
 output_files/
 simulation/modelsim/work/
 work/
+build/
 *.wlf
 transcript
 *.rpt.bak

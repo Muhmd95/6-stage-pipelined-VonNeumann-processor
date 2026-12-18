@@ -1,0 +1,9 @@
+set case_name Branch
+set dynamic false
+set inputs {00000200 00000030 00000201 00000050 00000202 00000100 00000203 00000300 00000204 0000FFFF 00000205 0000FFFF 00000054 00000400}
+set expected_regs {00000000 00000080 00000050 00000100 00000300 00000000 00000401 0000FFFF}
+set expected_outputs {0000FFFF 00000080}
+set expected_sp 00000FFF
+set expected_ccr 0
+set expected_memory {}
+do common.do

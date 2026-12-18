@@ -1,0 +1,9 @@
+set case_name Memory
+set dynamic false
+set inputs {00000200 0010FE19 00000201 0021FFFF 00000202 00E5F320 00000209 00000600}
+set expected_regs {00000600 0010FE19 000007F5 0010FE19 000007F5 000007F5 00000000 00000000}
+set expected_outputs {}
+set expected_sp 00000FFF
+set expected_ccr 0
+set expected_memory {650 000007F5 651 0010FE19 7F5 000007F5 FFE 0010FE19 FFF 000007F5}
+do common.do

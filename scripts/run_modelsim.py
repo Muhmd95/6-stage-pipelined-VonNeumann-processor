@@ -107,7 +107,7 @@ def main():
             args = [vsim, "-c"]
             if bench in BOUNDARIES + cpu or bench == "tb_ex1_ex2_reg":
                 args.append(generic)
-            duration = "500 us" if bench in units else "4 us"
+            duration = "500 us" if bench in units else ("8 us" if bench in cpu else "4 us")
             run(mode + "_" + bench, [*args, "work." + bench, "-do",
                                      f"run {duration}; quit -force"], marker="PASS")
 

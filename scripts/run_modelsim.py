@@ -85,7 +85,7 @@ def main():
         raise RuntimeError("Quartus source manifest does not match RTL")
     tests = sorted((build / "sim").glob("tb*/**/*.vhd"), key=lambda p: (p.name != "tb_pkg.vhd", p))
     run("compile", [vcom, "-93", *sources, *(p.relative_to(build).as_posix() for p in tests)])
-    for path in sorted((build / "sim/programs/asm").rglob("*.asm")):
+    for path in sorted((build / "sim/programs/asm").glob("*.asm")):
         image, _ = assemble.assemble_source(path.read_text(encoding="utf-8"))
         key = PROGRAMS.get(path.stem, path.stem)
         (build / f"work/{key}.hex").write_text(assemble.format_hex(image))

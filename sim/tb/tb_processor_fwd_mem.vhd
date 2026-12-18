@@ -31,7 +31,7 @@ architecture sim of tb_processor_fwd_mem is
     signal clk : std_logic := '0';
     signal rst : std_logic := '1';
     signal out_port, pc_dbg, sp_dbg : word_type;
-    signal ccr_dbg : std_logic_vector(3 downto 0);
+    signal ccr_dbg : ccr_type;
     signal r0, r1, r2, r3, r4, r5, r6, r7 : word_type;
 
     -- R7 is the trap sentinel for every wrong-path and post-HLT block.
@@ -74,7 +74,7 @@ begin
                r2 = x"00000077" and r3 = x"00003333" and
                r4 = x"00000804" and r5 = x"00000033" and
                r6 = x"00000A36" and r7 = x"00000000" and
-               sp_dbg = SP_INIT and ccr_dbg = "0000" and
+               sp_dbg = SP_INIT and ccr_dbg = "000" and
                out_port = x"00000A36"
             report "Program 08 final architectural state incorrect" severity failure;
 

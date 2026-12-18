@@ -10,7 +10,7 @@ architecture sim of tb_processor_branches is
     signal clk : std_logic := '0';
     signal rst : std_logic := '1';
     signal out_port, pc_dbg, sp_dbg : word_type;
-    signal ccr_dbg : std_logic_vector(3 downto 0);
+    signal ccr_dbg : ccr_type;
     signal r0, r1, r2, r3, r4, r5, r6, r7 : word_type;
 begin
     clk <= not clk after 5 ns;
@@ -31,9 +31,9 @@ begin
             wait for 1 ns;
             assert r7 = x"00000000" report "Wrong-path register write" severity failure;
             if cycle = 8 then
-                assert ccr_dbg = "0001" report "CMP did not set Z" severity failure;
+                assert ccr_dbg = "001" report "CMP did not set Z" severity failure;
             elsif cycle = 10 then
-                assert ccr_dbg = "0000" and pc_dbg = x"00000018"
+                assert ccr_dbg = "000" and pc_dbg = x"00000018"
                     report "JZ did not clear Z and redirect together" severity failure;
             end if;
             if out_port = x"00000006" then
@@ -47,7 +47,7 @@ begin
             wait for 1 ns;
         end loop;
         assert r0 = x"00000000" and r6 = x"00000006" and
-               r7 = x"00000000" and ccr_dbg = "0000"
+               r7 = x"00000000" and ccr_dbg = "000"
             report "JZ/JMP wrong-path write or flag clear failed" severity failure;
         report "PASS tb_processor_branches JZ/JMP" severity note;
         wait;

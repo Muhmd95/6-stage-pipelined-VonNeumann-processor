@@ -65,7 +65,7 @@ Use a 33-bit unsigned intermediate (`sum_33`, `diff_33`, `inc_33`) so carry/borr
 | `ex2_clr_z`, `ex2_clr_n`, `ex2_clr_c` | in | `std_logic` | — | From `branch_unit` (asserted ONLY on valid **taken** `JZ`/`JN`/`JC`!) |
 | `rti_valid` | in | `std_logic` | — | From `memory_stage` (`EX2_MEM.V & MemRead & RTI`) |
 | `rti_flags` | in | `std_logic_vector(2 downto 0)` | — | `q(31 downto 29)` (`rti_flags(2)=Z, rti_flags(1)=N, rti_flags(0)=C`) |
-| `z_out`, `n_out`, `c_out` | out | `std_logic` | `'0'` | To `branch_unit`, EX2 interrupt packer, `processor_top` (`ccr_dbg = '0' & C & N & Z`) |
+| `z_out`, `n_out`, `c_out` | out | `std_logic` | `'0'` | To `branch_unit`, EX2 interrupt packer, `processor_top` (`ccr_dbg = C & N & Z`) |
 
 ### Per-Bit Priority Equations (`process(clk, rst)`: asynchronous active-high `rst`, rising-edge `clk`)
 

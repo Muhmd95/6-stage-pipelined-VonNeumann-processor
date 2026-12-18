@@ -97,7 +97,7 @@
 |---|---|
 | **`Alu_Op[3:0]`** | `ALU_ADD="0000"`, `ALU_SUB="0001"`, `ALU_AND="0010"`, `ALU_NOT="0011"`, `ALU_INC="0100"`, **`ALU_PASS_B="0101"`**, `ALU_SHL="0110"`, `ALU_SHR="0111"`, **`ALU_SETC="1001"`**, **`ALU_PASS_A="1101"`** *(note: `PASS_B` and `PASS_A` differ ONLY in bit 3)* |
 | **`CCR_en[1:0]`** | `CCR_NONE="00"`, `CCR_C_ONLY="01"`, `CCR_ZN="10"`, `CCR_ZNC="11"` |
-| **`CCR` bit indices** | `FLAG_Z=0`, `FLAG_N=1`, `FLAG_C=2`; external debug `ccr_dbg(3 downto 0) = '0' & C & N & Z` |
+| **`CCR` bit indices** | `FLAG_Z=0`, `FLAG_N=1`, `FLAG_C=2`; external debug `ccr_dbg(2 downto 0) = C & N & Z` |
 | **Interrupt stack word** | `word(31)=Z`, `word(30)=N`, `word(29)=C`, `word(28 downto 12)=(others=>'0')`, `word(11 downto 0)=PC_save(11 downto 0)` |
 | **`Jump_sel[1:0]`** | `JMP_Z="00"`, `JMP_N="01"`, `JMP_C="10"`, `JMP_UNCOND="11"` |
 | **`MemAddress_sel[1:0]`** | `MADDR_ALU="00"`, `MADDR_SP="01"`, `MADDR_INT="10"` |

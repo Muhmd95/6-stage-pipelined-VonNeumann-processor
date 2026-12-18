@@ -48,8 +48,8 @@ begin
     end process select_proc;
 
     with pc_select select
-        next_pc <= VEC_RESET  when PCSEL_ZERO,
-                   ram_q_pc   when PCSEL_Q,
-                   ex2_target when PCSEL_EX2,
-                   pc_seq     when others;
+        next_pc <= VEC_RESET  when PCSEL_ZERO, -- 00
+                   ram_q_pc   when PCSEL_Q, -- ret / rti
+                   ex2_target when PCSEL_EX2, -- jmp / pc + 2
+                   pc_seq     when others; -- seq
 end architecture rtl;

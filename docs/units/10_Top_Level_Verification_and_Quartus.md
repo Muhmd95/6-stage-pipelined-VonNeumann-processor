@@ -31,7 +31,7 @@
 | **Waveform / Debug Outputs** *(exposed for `tb_processor_top.vhd` & `.do`; left unconnected in `de1soc_top.vhd`)* | | | |
 | `pc_dbg` | out | `std_logic_vector(31 downto 0)` | `x"00000" & pc_reg.pc_out` (`PC<31:0>`) |
 | `sp_dbg` | out | `std_logic_vector(31 downto 0)` | `stack_pointer.sp_out` (`SP<31:0>`) |
-| `ccr_dbg` | out | `std_logic_vector(3 downto 0)` | `'0' & ccr.c_out & ccr.n_out & ccr.z_out` (`CCR<3:0>`) |
+| `ccr_dbg` | out | `ccr_type` (`std_logic_vector(2 downto 0)`) | `ccr.c_out & ccr.n_out & ccr.z_out` (`CCR<2:0>`) |
 | `r0_dbg` .. `r7_dbg` | out | `std_logic_vector(31 downto 0)` (×8) | `register_file` `R0`–`R7` |
 
 ### Complete Sub-Entity Instantiation & Interconnection Map (21 Entities + Glue Muxes)

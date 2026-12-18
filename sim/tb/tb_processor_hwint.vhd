@@ -11,7 +11,7 @@ architecture sim of tb_processor_hwint is
     signal rst : std_logic := '1';
     signal hwint : std_logic := '0';
     signal out_port, pc_dbg, sp_dbg : word_type;
-    signal ccr_dbg : std_logic_vector(3 downto 0);
+    signal ccr_dbg : ccr_type;
     signal r0, r1, r2, r3, r4, r5, r6, r7 : word_type;
 begin
     clk <= not clk after 5 ns;
@@ -57,7 +57,7 @@ begin
         assert r1 = x"00000001" and r2 = x"00000002" and
                r3 = x"00000003" and r4 = x"00000004" and
                r5 = x"00000005" and sp_dbg = x"00000FFF" and
-               ccr_dbg = "0000"
+               ccr_dbg = "000"
             report "HW interrupt drain/stack/flag restoration incorrect" severity failure;
         -- Reboot and sample HWINT as OUT enters ID and HLT is on RAM q.
         -- HLT enters IF/ID on the edge that starts drain and wins.

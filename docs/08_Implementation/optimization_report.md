@@ -4,6 +4,8 @@
 
 **Retained all three changes: 542 → 488 static ALMs (−54, −10.0%) and 72.74 → 77.74 MHz slow-85°C Fmax (+6.9%).** Fitted registers increased from 515 to 528 (+13, +2.5%). Both versions synthesized to 486 registers before fitting. The ALU remains combinational. The fastest variant, AB, reached 81.74 MHz but needed 18 more ALMs and 12 more fitted registers than ABC. The course ranks static ALMs first.
 
+Dynamic mode improved in the same way: 562 → 502 ALMs (−60, −10.7%), 526 → 531 fitted registers (+5, +1.0%) and 75.34 → 81.97 MHz slow-85°C Fmax (+8.8%). Its worst analyzed setup/hold slack is +5.481 / +0.158 ns at 50 MHz, with 2 DSPs, 16 M10Ks, 131,072 block bits, zero latches and a generated `.sof`.
+
 Baseline `19dadea` is the register-file and shifter build below. The previous scratch projects match the tracked RTL, board, constraints and program image; the saved QSFs also contain Quartus version metadata and, for dynamic, the predictor override. All comparisons use Quartus Prime Lite 20.1.1 Build 720, `de1soc_top`, Cyclone V `5CSEMA5F31C6`, default settings, seed 1 and a 20 ns clock.
 
 ### Experiments
@@ -25,6 +27,7 @@ Fmax columns show both slow corners at 1100 mV. Setup and hold columns are worst
 | Static BC | 506 | 528 | 70.57 | 70.90 | +5.024 / +0.157 |
 | **Static ABC** | **488** | **528** | **77.74** | **78.47** | **+5.711 / +0.127** |
 | Dynamic baseline | 562 | 526 | 75.34 | 75.84 | +5.591 / +0.157 |
+| **Dynamic ABC** | **502** | **531** | **81.97** | **81.83** | **+5.481 / +0.158** |
 
 Static ABC's worst setup path goes from MEM/WB valid to the RF memory write port. Across corners, `get_timing_paths -setup -to` reported worst slack of +7.849 ns into `EX1/EX2.alu_out_q` and +7.137 ns into `CCR.z_q`, up from +7.086 and +6.219 ns. Quartus attributed 60.4 ALMs to the ALU and 22.3 to the CCR (previously 107.2 and 28.6). Packing and logic attribution also changed outside those blocks, so the table uses whole-CPU Flow Summary counts.
 
@@ -43,6 +46,7 @@ Count starts at the first rising edge after initial reset release. The mixed str
 ### Checks and limits
 
 - `python3 -B scripts/test_assemble.py`: **85/85**. Each of the seven RTL variants passed `python3 -B scripts/run_modelsim.py`: **96/96**, static first, including the expected negative diagnostics. The final combined run used the expanded `sim/tb_agent3/tb_alu.vhd` suite.
+- The final ABC project for each mode contains RTL byte-identical to the committed `rtl/` and `board/` files. Instead of six full fits per mode, the seven-variant comparison only ran the full fit for static builds; the committed ABC RTL was then fitted in both modes.
 - Additional static functional netlist test (`python3 -B /tmp/opencode/ex1gate.py`): `quartus_map`, `quartus_eda --simulation --tool=modelsim --format=verilog --functional=on`, ModelSim with Cyclone V libraries. Checked both shifts at all distances plus branches on carry, zero and sign, including preserved carry after SHR. **74 expected OUT transitions twice** across reset, zero errors and 12 `vsim-3015` generated DSP model port-width warnings.
 - For fresh fits use [Verification and reproduction](#verification-and-reproduction) below. The scratch scripts supplement the repository tests; they are local to the experiment. Quartus warnings concerned automatic CPU count, simulation-only `e2_sum`, LogicLock availability and missing I/O assignments. All 67 pin locations and external I/O delays remain unspecified. Slack covers analyzed paths only; physical operation and course-required Quartus Lite 16.1.0.196 remain unverified.
 

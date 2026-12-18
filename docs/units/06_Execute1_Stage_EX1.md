@@ -47,8 +47,16 @@ Use a 33-bit unsigned intermediate (`sum_33`, `diff_33`, `inc_33`) so carry/borr
 - **`n_out <= result(31);`**
 - *VHDL-93 rule:* a comparison such as `(a and (x = y))` mixes `std_logic` with `boolean` and does not compile. Use the local `b2s()` helper (see Unit 04) wherever a comparison feeds a `std_logic` expression.
 - The equations above specify outcomes. The shared 33-bit adder uses `a + (not b) + 1` for SUB/CMP, so **invert** its carry-out to obtain borrow. INC ignores `b`. Logic and pass-through operations sum their result with zero.
-- SHL and SHR share a 33-bit left shifter (32 data bits plus carry). Reverse input and output for SHR. Bit 4 selects a 16-bit step before bits 3:0 select the remaining 0–15 positions. Only SHL writes the shifted-out carry.
-- **2026-12-18 implementation:** after the 16-bit step, multiply bits 15:0 and 32:16 independently by `2^shift_amount(3:0)`. The upper product starts at bit 16; the nonzero bit ranges cannot overlap, so combine with OR and retain bits 32:0. The 17-bit upper operand preserves carry for a shift by exactly 16. Both multipliers are combinational. `tb_alu` walks all 32 input bits through every distance and direction against repeated single-bit shifts.
+- **2026-12-18 implementation:** decode `alu_op` once into controls for both adder inputs. For shifts, let `k` be the low four distance bits. Multiply each 16-bit half of `a` by the same factor: `2^k` for SHL, `2^(15−k)` for SHR. Align the upper product at bit 16 and OR the products into a 48-bit `P`. Multiplication by the same power of two keeps the two halves disjoint. Both multipliers are combinational.
+- The high distance bit selects the row below. For SHR, starting at bit 15 cancels the extra factor of `2^15`; starting at bit 31 shifts another 16 places. Z checks only the listed product bits, in parallel with result selection. For other operations it checks `wide[31:0]`.
+
+| Operation | Result | ALU C | Bits tested for Z |
+|---|---|---|---|
+| SHL 0–15 | `P[31:0]` | `P[32]` | `P[31:0]` |
+| SHL 16–31 | `P[15:0] & x"0000"` | `P[16]` | `P[15:0]` |
+| SHR 0–15 | `P[46:15]` | 0 (CCR.C holds) | `P[46:15]` |
+| SHR 16–31 | `x"0000" & P[46:31]` | 0 (CCR.C holds) | `P[46:31]` |
+
 - *Flag meaning after `CMP a,b` with `C = borrow`:* `Z = '1'` iff `a = b`, `N = result(31)` (sign bit of `a - b`; equals signed `a < b` only when no signed overflow occurs), `C = '1'` iff `unsigned(a) < unsigned(b)` (`JC` therefore means unsigned-less-than). Agent 4's branch tests must match this. `CMP` has no opcode of its own in EX1: Unit 03 decodes `FN_CMP` as `alu_op=0001` (`ALU_SUB`), `ccr_en="11"`, `reg_write=0`, so `CMP` inherits exactly the `SUB` borrow and writes no register.
 
 ---
@@ -189,6 +197,8 @@ the contract, not a suggestion. Note there is deliberately **no R0 gate** in thi
 3. Verify `r1_fwd` and `r2_fwd` (NOT raw `id_ex1_r1`/`r2`) are latched into `EX1/EX2` so `ADD R1; STD R1, 0(R2)` stores the new `R1`.
 
 ### Observed results
+
+On 2026-12-18, ModelSim 2020.1 `vcom -93` passed 9,344 ALU checks per mode, including repeated single-bit reference shifts for all distances, walking bits, dense half-word boundaries and all six unused codes. See the [EX1 comparison](../08_Implementation/optimization_report.md#2026-12-18--ex1-follow-up).
 
 On 2026-12-16, ModelSim 2020.1 `vcom -93` passed 364 ALU checks (including both directions at all 32 distances with mismatched `b`) and 144 EX1/EX2 checks per mode, including a 131-bit walk. See the [integrated fit](../08_Implementation/optimization_report.md).
 

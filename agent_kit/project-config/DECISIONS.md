@@ -2,6 +2,10 @@
 
 **Single Source of Truth:** `docs/plans/Master_Processor_Architecture.md`. Any major architectural or shared-interface change must be recorded in the Master spec first and mirrored here and in root `AGENTS.md` so all four owners stay synchronized.
 
+## 2026-12-18 — EX1 follow-up (user approved)
+
+- Retain the DSP shift windows, direct zero detection and ALU operand predecode. Against `optimization` at `19dadea`, the default static fit fell from 542 to 488 ALMs; fitted registers rose from 515 to 528. Both modes passed the full RTL regression. Static fit retained 16 M10Ks, zero latches, positive 50 MHz slack and `.sof` generation. Master §5, AGENTS and Unit 06 describe the implementation; ports, flag equations and pipeline timing are unchanged. See the [seven comparisons](../../docs/08_Implementation/optimization_report.md#2026-12-18--ex1-follow-up).
+
 ## 2026-12-18 — Area experiments (user approved)
 
 - Test a DSP-based EX1 shifter and compact register file independently from `origin/master` `7a32c08`. Preserve Unit 06 shift and flag equations, Unit 03 asynchronous architectural reset (including debug), falling-edge writes, combinational dual reads, and all pipeline interfaces and cycles.

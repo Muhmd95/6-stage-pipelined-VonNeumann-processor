@@ -151,6 +151,11 @@ begin
         apply(x"FFFFFFFF", x"00000004", ALU_SHR, x"0FFFFFFF", '0', '0', '0', "SHR by 4");
 
         sweep_shifts(pattern);
+        -- Dense bits on both sides of the multiplier split, including
+        -- right-shift windows that discard all nonzero bits.
+        sweep_shifts(x"FFFFFFFF");
+        sweep_shifts(x"0001FFFF");
+        sweep_shifts(x"FFFF8000");
         for bit_index in 0 to 31 loop
             one_hot_v := (others => '0');
             one_hot_v(bit_index) := '1';
@@ -160,8 +165,13 @@ begin
         -- SETC ----------------------------------------------------------------
         apply(x"12345678", x"87654321", ALU_SETC, x"00000000", '1', '0', '1', "SETC");
 
-        -- Unused code must still be defined (no latch) ------------------------
-        apply(x"FFFFFFFF", x"FFFFFFFF", "1000", x"00000000", '1', '0', '0', "unused op");
+        -- Reserved opcodes cannot leak a previous shift or SETC result.
+        for op in 8 to 15 loop
+            if op /= 9 and op /= 13 then
+                apply(x"FFFFFFFF", x"FFFFFFFF", std_logic_vector(to_unsigned(op, 4)),
+                      x"00000000", '1', '0', '0', "unused op" & integer'image(op));
+            end if;
+        end loop;
 
         end_suite("tb_alu");
         wait;

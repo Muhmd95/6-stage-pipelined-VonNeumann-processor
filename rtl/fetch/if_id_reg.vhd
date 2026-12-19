@@ -12,16 +12,16 @@ entity if_id_reg is
         if_take_valid : in  std_logic;
         instr_in      : in  word_type;
         pc_in         : in  addr_type;
-        instr_out     : out word_type;
-        pc_out        : out addr_type;
-        v_out         : out std_logic
+        instr_out     : out word_type := (others => '0');
+        pc_out        : out addr_type := VEC_RESET;
+        v_out         : out std_logic := '0'
     );
 end entity if_id_reg;
 
 architecture rtl of if_id_reg is
-    signal instruction       : word_type;
-    signal instruction_pc    : addr_type;
-    signal instruction_valid : std_logic;
+    signal instruction       : word_type := (others => '0');
+    signal instruction_pc    : addr_type := VEC_RESET;
+    signal instruction_valid : std_logic := '0';
 begin
     state_proc : process(clk, rst)
     begin

@@ -123,10 +123,10 @@ architecture rtl of id_ex1_reg is
     signal swap_phase_q     : std_logic;
     signal is_swap_q        : std_logic;
     signal is_hlt_q         : std_logic;
-    signal pc_q             : addr_type;
-    signal r1_q             : word_type;
-    signal r2_q             : word_type;
-    signal imm_q            : word_type;
+    signal pc_q             : addr_type := (others => '0');
+    signal r1_q             : word_type := (others => '0');
+    signal r2_q             : word_type := (others => '0');
+    signal imm_q            : word_type := (others => '0');
     signal rsrc1_q          : reg_id_type;
     signal rsrc2_q          : reg_id_type;
     signal rdst_q           : reg_id_type;

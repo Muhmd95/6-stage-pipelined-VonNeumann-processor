@@ -29,11 +29,11 @@ architecture rtl of processor_top is
     signal swap_phase, swap_fwd_inhibit, pred_taken_id, dyn_id_redirect : std_logic;
     signal boot_st : boot_st_type;
     signal pc_curr, next_pc, if_pc : addr_type;
-    signal if_instr, ram_q : word_type;
+    signal if_instr, ram_q : word_type := (others => '0');
     signal if_v : std_logic;
     signal opcode : opcode_type;
     signal funct : funct_type;
-    signal id_ra, id_rb, id_rdst : reg_id_type;
+    signal id_ra, id_rb, id_rdst : reg_id_type := (others => '0');
     signal id_int_idx : std_logic;
     signal w_2word, is_sw_int, is_ret_rti, reads_ra, reads_rb : std_logic;
     signal id_issue_v : std_logic;
@@ -61,7 +61,7 @@ architecture rtl of processor_top is
     signal e1_ccr_en : ccr_en_type;
     signal e1_int_op : int_op_type;
     signal e1_pc : addr_type;
-    signal e1_r1, e1_r2, e1_imm : word_type;
+    signal e1_r1, e1_r2, e1_imm : word_type := (others => '0');
     signal e1_rsrc1, e1_rsrc2, e1_rdst : reg_id_type;
     signal fwd_a, fwd_b : fwd_sel_type;
     signal r1_fwd, r2_fwd, alu_b, alu_result, e1_result : word_type;

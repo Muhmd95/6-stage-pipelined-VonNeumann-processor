@@ -18,7 +18,7 @@ architecture sim of tb_id_ex1_ex2 is
     signal reg_write, load, store, swap, src_b : std_logic;
     signal alu_op, e1_op : alu_op_type;
     signal flags, e1_flags : ccr_en_type;
-    signal rf_a, rf_b, raw_a, raw_b, a, b, imm, alu_b, result : word_type;
+    signal rf_a, rf_b, raw_a, raw_b, a, b, imm, alu_b, result : word_type := (others => '0');
     signal e1_ra, e1_rb, e1_rd, dest, e2_rd, mem_rd, wb_rd : reg_id_type;
     signal e1_write, e1_load, e1_store, e1_swap, e1_phase, e1_src_b, inhibit : std_logic;
     signal e1_v, live, z, n, c, carry, e2_v, e2_write, e2_load, e2_store : std_logic;

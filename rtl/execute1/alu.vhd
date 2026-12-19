@@ -85,26 +85,18 @@ begin
             when others => null;
         end case;
         wide := ('0' & unsigned(a_eff)) + ('0' & unsigned(b_eff)) + cin;
-        -- Unused payloads can be unknown; only shifts consume this field.
-        -- synthesis translate_off
-        if is_x(shift_amount) and alu_op /= ALU_SHL and alu_op /= ALU_SHR then
-            shamt := 0;
-        else
-        -- synthesis translate_on
+        shifted := (others => '0');
+        if alu_op = ALU_SHL or alu_op = ALU_SHR then
             shamt := to_integer(unsigned(shift_amount(3 downto 0)));
-        -- synthesis translate_off
+            shift_in := unsigned('0' & a);
+            if alu_op = ALU_SHR then
+                shift_in := unsigned('0' & reverse_bits(a));
+            end if;
+            if shift_amount(4) = '1' then
+                shift_in := shift_left(shift_in, 16);
+            end if;
+            shifted := shift_left(shift_in, shamt);
         end if;
-        -- synthesis translate_on
-
-        -- Combine direction and the 16-bit step before the smaller shifts.
-        shift_in := unsigned('0' & a);
-        if alu_op = ALU_SHR then
-            shift_in := unsigned('0' & reverse_bits(a));
-        end if;
-        if shift_amount(4) = '1' then
-            shift_in := shift_left(shift_in, 16);
-        end if;
-        shifted := shift_left(shift_in, shamt);
 
         r := std_logic_vector(wide(31 downto 0));
         case alu_op is

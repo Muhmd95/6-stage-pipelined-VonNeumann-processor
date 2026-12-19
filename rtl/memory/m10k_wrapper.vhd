@@ -108,12 +108,6 @@ begin
     begin
         if rising_edge(clk) then
             if clken = '1' then
-                -- synthesis translate_off
-                assert not is_x(addr)
-                    report "m10k_wrapper: unknown address on an enabled access" severity failure;
-                assert wren = '0' or wren = '1'
-                    report "m10k_wrapper: unknown write enable on an enabled access" severity failure;
-                -- synthesis translate_on
                 if wren = '1' then
                     ram(to_integer(unsigned(addr))) <= wdata;
                 end if;

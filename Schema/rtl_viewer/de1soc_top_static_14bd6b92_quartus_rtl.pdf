@@ -1,0 +1,635 @@
+%PDF-1.3
+%‚„œ”
+1 0 obj
+<<
+/Producer (pypdf)
+/Title (de1soc\137top \174 static prediction \174 Version 20\0561\0561 Build 720 11\05711\0572020 SJ Lite Edition \174 revision 14bd6b92a7fd91b7fafe6668a52c8b33c04bd345 \174 RTL Viewer)
+/Creator (Quartus RTL Viewer)
+>>
+endobj
+2 0 obj
+<<
+/Type /Pages
+/Count 1
+/Kids [ 4 0 R ]
+>>
+endobj
+3 0 obj
+<<
+/Type /Catalog
+/Pages 2 0 R
+>>
+endobj
+4 0 obj
+<<
+/Type /Page
+/Resources <<
+/ExtGState <<
+/GS 5 0 R
+>>
+/ColorSpace <<
+/PCS [ /Pattern /DeviceRGB ]
+>>
+/Pattern <<
+>>
+/Font <<
+/F1 6 0 R
+/F1-0 9 0 R
+>>
+/ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
+>>
+/MediaBox [ 0.0 0.0 612 820 ]
+/Parent 2 0 R
+/Contents 8 0 R
+>>
+endobj
+5 0 obj
+<<
+/Type /ExtGState
+/LC 0
+/LJ 0
+/ML 4
+>>
+endobj
+6 0 obj
+<<
+/Type /Font
+/Subtype /Type1
+/Name /F1
+/BaseFont /Helvetica
+/Encoding /MacRomanEncoding
+>>
+endobj
+7 0 obj
+<<
+/Length 2239
+>>
+stream
+q
+1 0.0 0.0 1 0.0 0.0 cm
+0.0 0.0 612 792 re
+W
+n
+1 0 0 1 0 290.504 cm
+1 0 0 1 28.8 28.8 cm
+1.09565 0 0 -1.09565 0 0 cm
+1 0 0 1 0 -140 cm
+0 0 506 140 re
+W
+n
+/GS gs
+1 0 0 1 116 0 cm
+q
+1 1 1 rg
+-116 0 506 141 re
+f
+Q
+1 w
+0.0 0.0 1 RG
+0 60 m
+-7 67 l
+-21 67 l
+-21 53 l
+-7 53 l
+h
+S
+q
+0.0 0.0 0.0 rg
+1 0 0 1 -25 60 cm
+BT
+/F1 12 Tf
+1 0 0 -1 0 0 Tm
+-14.664 -4.308 Td
+(clk) Tj
+ET
+Q
+q
+0.0 0.0 0.0 rg
+95 33 60 102 re
+f
+Q
+q
+0.506 0.749 0.373 rg
+90 28 60 102 re
+f
+Q
+0.176 0.176 0.176 RG
+90 28 60 102 re
+S
+3 w
+101 33 m
+101 45 l
+S
+95 39 m
+107 39 l
+S
+1 w
+93 31 16 16 re
+S
+q
+0.0 0.0 0.0 rg
+1 0 0 1 120 26 cm
+BT
+/F1 12 Tf
+1 0 0 -1 0 0 Tm
+-62.028 2.484 Td
+(processor\137top\072cpu\137inst) Tj
+ET
+Q
+0.024 0.278 0.435 RG
+80 60 m
+90 60 l
+S
+q
+0.024 0.278 0.435 rg
+1 0 0 1 88 59 cm
+BT
+/F1 10 Tf
+1 0 0 -1 0 0 Tm
+-12.22 2.07 Td
+(clk) Tj
+ET
+Q
+80 80 m
+90 80 l
+S
+q
+0.024 0.278 0.435 rg
+1 0 0 1 88 79 cm
+BT
+/F1 10 Tf
+1 0 0 -1 0 0 Tm
+-36.68 2.07 Td
+(hwint\137in) Tj
+ET
+Q
+80 120 m
+90 120 l
+S
+q
+0.024 0.278 0.435 rg
+1 0 0 1 88 119 cm
+BT
+/F1 10 Tf
+1 0 0 -1 0 0 Tm
+-11.11 2.07 Td
+(rst) Tj
+ET
+Q
+3 w
+80 100 m
+90 100 l
+S
+q
+0.024 0.278 0.435 rg
+1 0 0 1 88 99 cm
+BT
+/F1 10 Tf
+1 0 0 -1 0 0 Tm
+-58.37 2.07 Td
+(in\137port\13331\056\0560\135) Tj
+ET
+Q
+160 80 m
+150 80 l
+S
+q
+0.024 0.278 0.435 rg
+1 0 0 1 156 79 cm
+BT
+/F1 10 Tf
+1 0 0 -1 0 0 Tm
+0 2.07 Td
+(out\137port\13331\056\0560\135) Tj
+ET
+Q
+1 w
+100 60 m
+90 60 l
+S
+100 80 m
+90 80 l
+S
+100 120 m
+90 120 l
+S
+3 w
+100 100 m
+90 100 l
+S
+140 80 m
+150 80 l
+S
+1 w
+0.0 0.0 1 RG
+0 80 m
+-7 87 l
+-21 87 l
+-21 73 l
+-7 73 l
+h
+S
+q
+0.0 0.0 0.0 rg
+1 0 0 1 -25 80 cm
+BT
+/F1 12 Tf
+1 0 0 -1 0 0 Tm
+-44.016 -4.308 Td
+(hwint\137in) Tj
+ET
+Q
+3 w
+0 100 m
+-7 107 l
+-21 107 l
+-21 93 l
+-7 93 l
+h
+S
+q
+0.0 0.0 0.0 rg
+1 0 0 1 -25 100 cm
+BT
+/F1 12 Tf
+1 0 0 -1 0 0 Tm
+-70.044 -4.308 Td
+(in\137port\13331\056\0560\135) Tj
+ET
+Q
+260 80 m
+260 73 l
+274 73 l
+281 80 l
+274 87 l
+260 87 l
+h
+S
+q
+0.0 0.0 0.0 rg
+1 0 0 1 289 80 cm
+BT
+/F1 12 Tf
+1 0 0 -1 0 0 Tm
+0 -4.308 Td
+(out\137port\13331\056\0560\135) Tj
+ET
+Q
+1 w
+0 120 m
+-7 127 l
+-21 127 l
+-21 113 l
+-7 113 l
+h
+S
+q
+0.0 0.0 0.0 rg
+1 0 0 1 -25 120 cm
+BT
+/F1 12 Tf
+1 0 0 -1 0 0 Tm
+-13.332 -4.308 Td
+(rst) Tj
+ET
+Q
+0.176 0.176 0.176 RG
+0 60 m
+80 60 l
+S
+0 120 m
+80 120 l
+S
+0 80 m
+80 80 l
+S
+3 w
+0 100 m
+80 100 l
+S
+160 80 m
+260 80 l
+S
+Q
+
+endstream
+endobj
+8 0 obj
+[ 10 0 R 11 0 R ]
+endobj
+9 0 obj
+<<
+/BaseFont /Helvetica
+/Encoding /WinAnsiEncoding
+/Name /F1
+/Subtype /Type1
+/Type /Font
+>>
+endobj
+10 0 obj
+<<
+/Length 2244
+>>
+stream
+q
+q
+1 0.0 0.0 1 0.0 0.0 cm
+0.0 0.0 612 792 re
+W
+n
+1 0 0 1 0 290.504 cm
+1 0 0 1 28.8 28.8 cm
+1.09565 0 0 -1.09565 0 0 cm
+1 0 0 1 0 -140 cm
+0 0 506 140 re
+W
+n
+/GS gs
+1 0 0 1 116 0 cm
+q
+1 1 1 rg
+-116 0 506 141 re
+f
+Q
+1 w
+0.0 0.0 1 RG
+0 60 m
+-7 67 l
+-21 67 l
+-21 53 l
+-7 53 l
+h
+S
+q
+0.0 0.0 0.0 rg
+1 0 0 1 -25 60 cm
+BT
+/F1 12 Tf
+1 0 0 -1 0 0 Tm
+-14.664 -4.308 Td
+(clk) Tj
+ET
+Q
+q
+0.0 0.0 0.0 rg
+95 33 60 102 re
+f
+Q
+q
+0.506 0.749 0.373 rg
+90 28 60 102 re
+f
+Q
+0.176 0.176 0.176 RG
+90 28 60 102 re
+S
+3 w
+101 33 m
+101 45 l
+S
+95 39 m
+107 39 l
+S
+1 w
+93 31 16 16 re
+S
+q
+0.0 0.0 0.0 rg
+1 0 0 1 120 26 cm
+BT
+/F1 12 Tf
+1 0 0 -1 0 0 Tm
+-62.028 2.484 Td
+(processor\137top\072cpu\137inst) Tj
+ET
+Q
+0.024 0.278 0.435 RG
+80 60 m
+90 60 l
+S
+q
+0.024 0.278 0.435 rg
+1 0 0 1 88 59 cm
+BT
+/F1 10 Tf
+1 0 0 -1 0 0 Tm
+-12.22 2.07 Td
+(clk) Tj
+ET
+Q
+80 80 m
+90 80 l
+S
+q
+0.024 0.278 0.435 rg
+1 0 0 1 88 79 cm
+BT
+/F1 10 Tf
+1 0 0 -1 0 0 Tm
+-36.68 2.07 Td
+(hwint\137in) Tj
+ET
+Q
+80 120 m
+90 120 l
+S
+q
+0.024 0.278 0.435 rg
+1 0 0 1 88 119 cm
+BT
+/F1 10 Tf
+1 0 0 -1 0 0 Tm
+-11.11 2.07 Td
+(rst) Tj
+ET
+Q
+3 w
+80 100 m
+90 100 l
+S
+q
+0.024 0.278 0.435 rg
+1 0 0 1 88 99 cm
+BT
+/F1 10 Tf
+1 0 0 -1 0 0 Tm
+-58.37 2.07 Td
+(in\137port\13331\056\0560\135) Tj
+ET
+Q
+160 80 m
+150 80 l
+S
+q
+0.024 0.278 0.435 rg
+1 0 0 1 156 79 cm
+BT
+/F1 10 Tf
+1 0 0 -1 0 0 Tm
+0 2.07 Td
+(out\137port\13331\056\0560\135) Tj
+ET
+Q
+1 w
+100 60 m
+90 60 l
+S
+100 80 m
+90 80 l
+S
+100 120 m
+90 120 l
+S
+3 w
+100 100 m
+90 100 l
+S
+140 80 m
+150 80 l
+S
+1 w
+0.0 0.0 1 RG
+0 80 m
+-7 87 l
+-21 87 l
+-21 73 l
+-7 73 l
+h
+S
+q
+0.0 0.0 0.0 rg
+1 0 0 1 -25 80 cm
+BT
+/F1 12 Tf
+1 0 0 -1 0 0 Tm
+-44.016 -4.308 Td
+(hwint\137in) Tj
+ET
+Q
+3 w
+0 100 m
+-7 107 l
+-21 107 l
+-21 93 l
+-7 93 l
+h
+S
+q
+0.0 0.0 0.0 rg
+1 0 0 1 -25 100 cm
+BT
+/F1 12 Tf
+1 0 0 -1 0 0 Tm
+-70.044 -4.308 Td
+(in\137port\13331\056\0560\135) Tj
+ET
+Q
+260 80 m
+260 73 l
+274 73 l
+281 80 l
+274 87 l
+260 87 l
+h
+S
+q
+0.0 0.0 0.0 rg
+1 0 0 1 289 80 cm
+BT
+/F1 12 Tf
+1 0 0 -1 0 0 Tm
+0 -4.308 Td
+(out\137port\13331\056\0560\135) Tj
+ET
+Q
+1 w
+0 120 m
+-7 127 l
+-21 127 l
+-21 113 l
+-7 113 l
+h
+S
+q
+0.0 0.0 0.0 rg
+1 0 0 1 -25 120 cm
+BT
+/F1 12 Tf
+1 0 0 -1 0 0 Tm
+-13.332 -4.308 Td
+(rst) Tj
+ET
+Q
+0.176 0.176 0.176 RG
+0 60 m
+80 60 l
+S
+0 120 m
+80 120 l
+S
+0 80 m
+80 80 l
+S
+3 w
+0 100 m
+80 100 l
+S
+160 80 m
+260 80 l
+S
+Q
+
+Q
+
+endstream
+endobj
+11 0 obj
+<<
+/Length 284
+>>
+stream
+q
+0.0 0.0 612 820 re
+W
+n
+1 0 0 1 0 0 cm
+BT
+/F1-0 12 Tf
+14.4 TL
+ET
+BT
+/F1-0 7 Tf
+8.4 TL
+ET
+BT
+1 0 0 1 10 801 Tm
+(de1soc\137top \174 static prediction \174 Version 20\0561\0561 Build 720 11\05711\0572020 SJ Lite Edition \174 revision 14bd6b92a7fd91b7fafe6668a52c8b33c04bd34) Tj
+T*
+ET
+Q
+
+endstream
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000015 00000 n 
+0000000270 00000 n 
+0000000329 00000 n 
+0000000378 00000 n 
+0000000659 00000 n 
+0000000715 00000 n 
+0000000823 00000 n 
+0000003114 00000 n 
+0000003147 00000 n 
+0000003254 00000 n 
+0000005551 00000 n 
+trailer
+<<
+/Size 12
+/Root 3 0 R
+/Info 1 0 R
+>>
+startxref
+5887
+%%EOF

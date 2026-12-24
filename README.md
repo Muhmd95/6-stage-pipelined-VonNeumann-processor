@@ -37,6 +37,39 @@ A 32-bit RISC processor targeting the Intel/Altera DE1-SoC (`5CSEMA5F31C6`) FPGA
 
 ![6-Stage Processor Datapath & FSM Schematic](Schema/schema.drawio.svg)
 
+> Editable draw.io source: [`Schema/schema.drawio.xml`](Schema/schema.drawio.xml) | Top-level Quartus RTL Viewer PDFs: [`de1soc_top`](Schema/rtl_viewer/de1soc_top_static_14bd6b92_quartus_rtl.pdf), [`processor_top`](Schema/rtl_viewer/processor_top_static_14bd6b92_quartus_rtl.pdf)
+
+<details>
+<summary>Expand all 23 Quartus Prime RTL Viewer schematic exports (<code>Schema/rtl_viewer/</code>)</summary>
+
+| Group | Entity / Variant | Quartus RTL Viewer PDF |
+|---|---|---|
+| **Top-Level** | `de1soc_top` (static) | [`de1soc_top_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/de1soc_top_static_14bd6b92_quartus_rtl.pdf) |
+| **Top-Level** | `processor_top` (static) | [`processor_top_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/processor_top_static_14bd6b92_quartus_rtl.pdf) |
+| **IF** | `pc_reg` | [`pc_reg_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/pc_reg_static_14bd6b92_quartus_rtl.pdf) |
+| **IF** | `pc_mux` | [`pc_mux_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/pc_mux_static_14bd6b92_quartus_rtl.pdf) |
+| **IF** | `if_id_reg` | [`if_id_reg_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/if_id_reg_static_14bd6b92_quartus_rtl.pdf) |
+| **IF** | `dynamic_predictor` (static / disabled) | [`dynamic_predictor_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/dynamic_predictor_static_14bd6b92_quartus_rtl.pdf) |
+| **IF** | `dynamic_predictor` (enabled) | [`dynamic_predictor_enabled_dynamic_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/dynamic_predictor_enabled_dynamic_14bd6b92_quartus_rtl.pdf) |
+| **ID** | `control_unit` | [`control_unit_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/control_unit_static_14bd6b92_quartus_rtl.pdf) |
+| **ID** | `register_file` | [`register_file_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/register_file_static_14bd6b92_quartus_rtl.pdf) |
+| **ID** | `hazard_detection_unit` | [`hazard_detection_unit_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/hazard_detection_unit_static_14bd6b92_quartus_rtl.pdf) |
+| **ID** | `id_ex1_reg` | [`id_ex1_reg_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/id_ex1_reg_static_14bd6b92_quartus_rtl.pdf) |
+| **EX1** | `forwarding_unit` | [`forwarding_unit_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/forwarding_unit_static_14bd6b92_quartus_rtl.pdf) |
+| **EX1** | `alu` | [`alu_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/alu_static_14bd6b92_quartus_rtl.pdf) |
+| **EX1** | `ccr` | [`ccr_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/ccr_static_14bd6b92_quartus_rtl.pdf) |
+| **EX1** | `ex1_ex2_reg` | [`ex1_ex2_reg_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/ex1_ex2_reg_static_14bd6b92_quartus_rtl.pdf) |
+| **EX2** | `target_adder` | [`target_adder_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/target_adder_static_14bd6b92_quartus_rtl.pdf) |
+| **EX2** | `branch_unit` | [`branch_unit_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/branch_unit_static_14bd6b92_quartus_rtl.pdf) |
+| **EX2** | `stack_pointer` | [`stack_pointer_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/stack_pointer_static_14bd6b92_quartus_rtl.pdf) |
+| **EX2** | `ex2_mem_reg` | [`ex2_mem_reg_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/ex2_mem_reg_static_14bd6b92_quartus_rtl.pdf) |
+| **MEM** | `m10k_wrapper` | [`m10k_wrapper_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/m10k_wrapper_static_14bd6b92_quartus_rtl.pdf) |
+| **MEM** | `memory_stage` | [`memory_stage_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/memory_stage_static_14bd6b92_quartus_rtl.pdf) |
+| **MEM** | `mem_wb_reg` | [`mem_wb_reg_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/mem_wb_reg_static_14bd6b92_quartus_rtl.pdf) |
+| **WB** | `writeback_mux` | [`writeback_mux_static_14bd6b92_quartus_rtl.pdf`](Schema/rtl_viewer/writeback_mux_static_14bd6b92_quartus_rtl.pdf) |
+
+</details>
+
 ### Pipeline Stages
 
 | Stage | Responsibilities | Key RTL Entities |
@@ -363,12 +396,16 @@ quartus_sh --flow compile F26_Processor
 │   ├── writeback/                      # writeback_mux.vhd
 │   └── top/                            # processor_top.vhd
 ├── Schema/
-│   └── schema.drawio.svg               # Datapath & FSM schematic
+│   ├── schema.drawio.svg               # Datapath & FSM schematic
+│   ├── schema.drawio.xml               # Editable draw.io schematic source
+│   ├── schema.json                     # Schematic layout metadata
+│   └── rtl_viewer/                     # 23 Quartus RTL Viewer PDF exports (per-unit & top-level)
 ├── scripts/
 │   ├── assemble.py                     # Two-pass assembler (.hex + .mif)
 │   ├── test_assemble.py                # Assembler test suite
 │   ├── run_modelsim.py                 # Full ModelSim regression runner
-│   └── run_instructor_tests.py         # Instructor testcase runner
+│   ├── run_instructor_tests.py         # Instructor testcase runner
+│   └── export_rtl_views.py             # Quartus RTL Viewer batch PDF exporter
 ├── sim/
 │   ├── programs/                       # Assembly sources & generated images
 │   ├── tb/                             # Boundary, unit, and whole-CPU testbenches
@@ -389,4 +426,5 @@ quartus_sh --flow compile F26_Processor
 - **Unit Interface Briefs:** [`docs/units/`](docs/units/) (`01_Packages_and_ISA.md` through `10_Top_Level_Verification_and_Quartus.md`)
 - **Instructor Test Report:** [`docs/08_Implementation/instructor_test_report.md`](docs/08_Implementation/instructor_test_report.md)
 - **Optimization Report:** [`docs/08_Implementation/optimization_report.md`](docs/08_Implementation/optimization_report.md)
-- **Datapath Schematic:** [`Schema/schema.drawio.svg`](Schema/schema.drawio.svg)
+- **Datapath Schematic:** [`Schema/schema.drawio.svg`](Schema/schema.drawio.svg) (source: [`Schema/schema.drawio.xml`](Schema/schema.drawio.xml))
+- **Quartus RTL Viewer Schematics:** [`Schema/rtl_viewer/`](Schema/rtl_viewer/) (23 PDFs — top-level [`de1soc_top`](Schema/rtl_viewer/de1soc_top_static_14bd6b92_quartus_rtl.pdf), [`processor_top`](Schema/rtl_viewer/processor_top_static_14bd6b92_quartus_rtl.pdf), and every pipeline unit)
